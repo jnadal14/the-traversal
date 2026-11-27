@@ -21,6 +21,17 @@ Three things matter here beyond resizing:
                     photograph, which matches the density of the existing set.
                     Grain punishes SSIM harder than it punishes the eye.
 
+Responsive copies
+                    The mosaic shows each photograph in a tile a third or a
+                    quarter of the screen wide, so sending the 2200px file there
+                    spends roughly four times the bytes the tile can display.
+                    Every published photograph also gets 800px- and 1200px-wide
+                    copies in assets/photos/sized/, which the gallery offers
+                    through srcset; the browser picks by tile width and pixel
+                    density, and the lightbox still opens the 2200px file. They
+                    are cut from the master when one exists, otherwise from the
+                    2200px copy (the early numbered scans have no master).
+
 Usage:  python3 scripts/optimize-photos.py [--force]
 """
 
@@ -36,6 +47,17 @@ except ImportError:
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "_masters", "photos")
 OUT = os.path.join(ROOT, "assets", "photos")
+SIZED = os.path.join(OUT, "sized")
+# Widths, not long edges: srcset's w descriptors describe width. A masonry tile
+# is ~460 CSS px at every desktop breakpoint, so ~950 device px on a 2x screen,
+# and a one-column phone at 3x wants ~1170: 1200 serves both. 800 covers 1x.
+# 1400 was tried first and came to 54% of the full set: film grain barely
+# compresses, so width is the only lever that really moves bytes.
+WIDTHS = (800, 1200)
+# Site images outside the gallery that also display far below 2200px. The
+# About portrait never renders wider than 280 CSS px, so one 800w copy is
+# enough even at 3x.
+SITE_COPIES = [(os.path.join(ROOT, "assets", "site", "about.jpg"), 800)]
 
 MAX_EDGE = 2200
 QUALITY = 84
@@ -55,17 +77,61 @@ def web_name(stem: str) -> str:
     stem = re.sub(r"-{2,}", "-", stem).strip("-")
     return stem.lower()
 
+def master_names():
+    if not os.path.isdir(SRC):
+        return []
+    return sorted(f for f in os.listdir(SRC)
+                  if f.lower().endswith((".jpg", ".jpeg", ".png", ".tif", ".tiff")))
+
+
+def build_sized(force: bool) -> None:
+    """800w and 1400w copies of every published photograph."""
+    os.makedirs(SIZED, exist_ok=True)
+    masters = {web_name(os.path.splitext(n)[0]): os.path.join(SRC, n)
+               for n in master_names()}
+    published = sorted(f for f in os.listdir(OUT) if f.lower().endswith(".jpg"))
+    made = 0
+    for name in published:
+        stem = os.path.splitext(name)[0]
+        todo = [(w, os.path.join(SIZED, f"{stem}-{w}.jpg")) for w in WIDTHS]
+        todo = [(w, d) for w, d in todo if force or not os.path.exists(d)]
+        if not todo:
+            continue
+        src = masters.get(stem, os.path.join(OUT, name))
+        with Image.open(src) as im:
+            im = im.convert("RGB")
+            for w, dest in todo:
+                if im.width <= w:
+                    copy = im.copy()
+                else:
+                    copy = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
+                copy.save(dest, "JPEG", quality=QUALITY, progressive=True,
+                          optimize=True, subsampling=SUBSAMPLING)
+                made += 1
+                print(f"  sized  {os.path.basename(dest):30s} {os.path.getsize(dest)/1024:6.0f} KB")
+    for src, w in SITE_COPIES:
+        stem, ext = os.path.splitext(src)
+        dest = f"{stem}-{w}{ext}"
+        if os.path.exists(dest) and not force:
+            continue
+        with Image.open(src) as im:
+            im = im.convert("RGB")
+            im = im.resize((w, round(im.height * w / im.width)), Image.LANCZOS)
+            im.save(dest, "JPEG", quality=QUALITY, progressive=True,
+                    optimize=True, subsampling=SUBSAMPLING)
+        made += 1
+        print(f"  sized  {os.path.relpath(dest, ROOT):30s} {os.path.getsize(dest)/1024:6.0f} KB")
+    if not made:
+        print("  sized  all responsive copies exist (--force to redo)")
+
+
 def main() -> int:
     force = "--force" in sys.argv
-    if not os.path.isdir(SRC):
-        sys.exit(f"missing {os.path.relpath(SRC, ROOT)} — put the originals there first")
     os.makedirs(OUT, exist_ok=True)
 
-    names = sorted(f for f in os.listdir(SRC)
-                   if f.lower().endswith((".jpg", ".jpeg", ".png", ".tif", ".tiff")))
+    names = master_names()
     if not names:
-        print("nothing to do")
-        return 0
+        print(f"no originals in {os.path.relpath(SRC, ROOT)}; building responsive copies only")
 
     total_in = total_out = 0
     for name in names:
@@ -93,6 +159,7 @@ def main() -> int:
         print(f"\n  {total_in/1048576:.0f} MB of originals -> "
               f"{total_out/1048576:.1f} MB published "
               f"({100 - total_out/total_in*100:.0f}% smaller)")
+    build_sized(force)
     return 0
 
 if __name__ == "__main__":

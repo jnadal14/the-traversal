@@ -3,15 +3,63 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Jacob Nadal — The Traversal</title>
+    <title>Gallery — The Traversal · Jacob Nadal</title>
+    <meta name="description" content="The full gallery of The Traversal: film photographs and short films by Jacob Nadal, shot on Portra, Gold and Cinestill across British Columbia and beyond.">
+    <meta name="author" content="Jacob Nadal">
+    <meta name="theme-color" content="#0a0a0a">
+    <link rel="canonical" href="https://www.thetraversal.ca/mosaic.html">
     <link rel="icon" type="image/jpeg" href="assets/site/favicon.jpg">
     <link rel="apple-touch-icon" href="assets/site/favicon.jpg">
+    <!-- Link previews. Static and absolute because scrapers run no JavaScript;
+         see the matching block in index.html. -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="The Traversal">
+    <meta property="og:locale" content="en_CA">
+    <meta property="og:url" content="https://www.thetraversal.ca/mosaic.html">
+    <meta property="og:title" content="Gallery — The Traversal">
+    <meta property="og:description" content="Film photographs and short films by Jacob Nadal: landscapes, mountains and quiet moments on 35mm.">
+    <meta property="og:image" content="https://www.thetraversal.ca/assets/site/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Takakkaw Falls dropping down a cliff face in Yoho National Park, shot on film">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Gallery — The Traversal">
+    <meta name="twitter:description" content="Film photographs and short films by Jacob Nadal.">
+    <meta name="twitter:image" content="https://www.thetraversal.ca/assets/site/og-image.jpg">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": ["CollectionPage", "ImageGallery"],
+        "@id": "https://www.thetraversal.ca/mosaic.html",
+        "url": "https://www.thetraversal.ca/mosaic.html",
+        "name": "Gallery — The Traversal",
+        "description": "Film photographs and short films by Jacob Nadal.",
+        "inLanguage": "en-CA",
+        "isPartOf": { "@id": "https://www.thetraversal.ca/#website" },
+        "author": {
+            "@type": "Person",
+            "@id": "https://www.thetraversal.ca/#jacob",
+            "name": "Jacob Nadal",
+            "url": "https://www.thetraversal.ca/"
+        }
+    }
+    </script>
     <link rel="prefetch" href="index.html">
-    <link rel="prefetch" href="assets/video/icefields-1.mp4?v=20260827" as="video">
-    <link rel="preload" href="assets/photos/01.jpg?v=20260827" as="image">
+    <!-- No media preloads here. There used to be two: a preload of
+         assets/photos/01.jpg, which is not the first tile (1.1 MB fetched at
+         highest priority on every visit, ahead of the tiles actually on screen),
+         and a prefetch of the landing clip, which raced the first screen for the
+         connection. The clip is now warmed at idle after load, below. -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&amp;family=Darker+Grotesque:wght@300;400;500;600&amp;display=swap" rel="stylesheet">
+    <!-- The three print-shop files are unversioned on purpose. They change on their
+         own cadence — a price edit, a sync — which has nothing to do with
+         ASSET_VERSION, and pinning them to it served stale code until the next
+         time an image happened to change. Unversioned they simply revalidate
+         (GitHub Pages sends max-age=600). They are a few KB; the caching win was
+         never worth the staleness. -->
+    <link rel="stylesheet" href="print-shop.css">
     <style>
         :root {
             --bg-primary: #ffffff;
@@ -170,6 +218,353 @@
         @media (hover: hover) and (pointer: fine) {
             .gallery-item:hover img,
             .gallery-video:hover video { transform: scale(1.04); }
+        }
+
+        /* Fullscreen playback must show the whole frame.
+           Two rules in the tile styling followed the video into fullscreen and
+           between them cropped it badly: object-fit: cover, which fills the
+           screen by cutting the frame — brutal on the vertical films, where a
+           9:16 clip on a 16:9 display loses most of its width — and the hover
+           scale(1.04), which still matches because the pointer is over the video
+           the whole time it is fullscreen, zooming in another 4% on top.
+           A tile wants cover; a film being watched wants the whole picture.
+           Each vendor prefix needs its own rule: browsers drop an entire
+           selector list if any selector in it is one they do not recognise. */
+        .gallery-video video:fullscreen {
+            object-fit: contain;
+            transform: none;
+            background: #000;
+        }
+        .gallery-video video:-webkit-full-screen {
+            object-fit: contain;
+            transform: none;
+            background: #000;
+        }
+        .gallery-video video:-moz-full-screen {
+            object-fit: contain;
+            transform: none;
+            background: #000;
+        }
+
+        /* ---------- Work ---------- */
+        /* A second panel over the mosaic, built from the same material: tiles
+           edge to edge on the same gap, each painted with its own mean colour
+           before it loads. Each film is one block — the film itself as the large
+           tile, its stills packed around it, and the credits set as a tile of
+           their own so the text sits inside the mosaic rather than above it. */
+        #work {
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            padding: var(--gap);
+            padding-bottom: calc(var(--nav-clearance) + env(safe-area-inset-bottom));
+            padding-top: max(var(--gap), env(safe-area-inset-top));
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            overscroll-behavior-y: contain;
+            background: var(--bg-primary);
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.6s;
+        }
+
+        #work.open {
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
+        }
+
+        .work-inner { max-width: 1680px; margin: 0 auto; }
+
+        .work-header {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 1rem 2rem;
+            flex-wrap: wrap;
+            padding: clamp(2.5rem, 7vw, 5.5rem) clamp(0.5rem, 2vw, 1.5rem) clamp(1.75rem, 4vw, 3rem);
+        }
+
+        .work-header h2 {
+            font-family: var(--font-display);
+            font-size: clamp(2.8rem, 6vw, 4.6rem);
+            font-weight: 300;
+            letter-spacing: -0.015em;
+            line-height: 1;
+        }
+
+        /* Who the work was made with, first thing on the page. The names are
+           the credential, so they are set in the display face at a size that
+           reads from across the room, and each one jumps to its film. */
+        .work-with { text-align: right; }
+
+        .work-names {
+            list-style: none;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            align-items: baseline;
+            gap: 0.1rem 0;
+            margin-top: 0.35rem;
+        }
+
+        .work-names li { display: flex; align-items: baseline; }
+
+        .work-names li + li::before {
+            content: '·';
+            font-family: var(--font-display);
+            font-size: clamp(1.4rem, 2.4vw, 2rem);
+            line-height: 1.2;
+            color: var(--text-muted);
+            padding: 0 0.55em;
+        }
+
+        .work-names button {
+            font-family: var(--font-display);
+            font-size: clamp(1.4rem, 2.4vw, 2rem);
+            font-weight: 400;
+            line-height: 1.2;
+            color: var(--text-primary);
+            background: none;
+            border: 0;
+            padding: 0;
+            cursor: pointer;
+            position: relative;
+        }
+
+        .work-names button::after {
+            content: '';
+            position: absolute;
+            left: 0; bottom: 0.05em;
+            width: 100%; height: 1px;
+            background: var(--accent);
+            transform: scaleX(0);
+            transform-origin: right;
+            transition: transform 0.4s ease;
+        }
+
+        .work-names button:hover::after { transform: scaleX(1); transform-origin: left; }
+
+        /* The collaborator's name on the film itself, in the same frosted pill as
+           the nav, so it registers before anyone reads the credits. */
+        .work-tag {
+            position: absolute;
+            top: clamp(0.75rem, 2cqw, 1.5rem);
+            left: clamp(0.75rem, 2cqw, 1.5rem);
+            z-index: 2;
+            padding: 0.3rem 0.95rem 0.35rem;
+            font-family: var(--font-display);
+            font-size: clamp(1.05rem, 1.7cqw, 1.4rem);
+            font-weight: 500;
+            line-height: 1.2;
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.72);
+            -webkit-backdrop-filter: blur(16px) saturate(1.3);
+            backdrop-filter: blur(16px) saturate(1.3);
+            border: 1px solid rgba(0, 0, 0, 0.06);
+            border-radius: 999px;
+            box-shadow: 0 6px 28px rgba(0, 0, 0, 0.14);
+            pointer-events: none;
+            white-space: nowrap;
+            transition: opacity 0.3s ease;
+        }
+
+        .work-film.is-playing .work-tag { opacity: 0; }
+
+        /* The grid lives inside a size container so its rows can be derived
+           from its own width: six columns, each row a 16:9 sliver of a column.
+           A 4×4 block is then a 16:9 frame and a 2×4 block a near-8:9 portrait,
+           which is exactly what the stills are cut to — so nothing is cropped
+           twice and the blocks lock together without a gap. The rows may grow
+           past that if the credits need the room — on a laptop they do — and
+           the stills beside them, being object-fit: cover, just crop a touch
+           more rather than the text spilling out of its tile. */
+        .work-feature { container-type: inline-size; margin-bottom: clamp(3.5rem, 8vw, 6.5rem); }
+
+        .work-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            grid-auto-rows: minmax(calc((100cqw - 5 * var(--gap)) / 6 * 0.5625), auto);
+            gap: var(--gap);
+        }
+
+        .work-tile {
+            position: relative;
+            overflow: hidden;
+            border-radius: 2px;
+            background: #d8d5d0;
+            contain: paint;
+        }
+
+        .work-tile img,
+        .work-tile video {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+            transition: transform 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity 0.55s ease;
+        }
+
+        .work-tile img { opacity: 0; cursor: pointer; }
+        .work-tile img.is-loaded { opacity: 1; }
+
+        @media (hover: hover) and (pointer: fine) {
+            .work-tile:hover img,
+            .work-film:hover video { transform: scale(1.04); }
+        }
+
+        .work-film { cursor: pointer; background: #1a1a1a; }
+
+        .work-film iframe {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border: 0;
+            background: #000;
+        }
+
+        .work-play {
+            position: absolute;
+            left: clamp(0.75rem, 2cqw, 1.5rem);
+            bottom: clamp(0.75rem, 2cqw, 1.5rem);
+            z-index: 2;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding: 0.55rem 1.05rem 0.55rem 0.8rem;
+            font-family: var(--font-body);
+            font-size: 0.95rem;
+            font-weight: 500;
+            letter-spacing: 0.04em;
+            color: var(--text-primary);
+            background: rgba(255, 255, 255, 0.72);
+            -webkit-backdrop-filter: blur(16px) saturate(1.3);
+            backdrop-filter: blur(16px) saturate(1.3);
+            border: 1px solid rgba(0, 0, 0, 0.06);
+            border-radius: 999px;
+            box-shadow: 0 6px 28px rgba(0, 0, 0, 0.14);
+            cursor: pointer;
+            transition: background 0.3s ease, transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .work-play svg { width: 0.8rem; height: 0.8rem; }
+        .work-film:hover .work-play { background: rgba(255, 255, 255, 0.92); transform: translateY(-2px); }
+        .work-film.is-playing .work-play { display: none; }
+
+        /* Credits, set as a tile. Warm off-white rather than a colour of its own,
+           so it reads as a pause in the mosaic, not a label stuck onto it. */
+        .work-credits {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: clamp(1rem, 2.2cqw, 1.9rem);
+            background: var(--bg-secondary);
+            border: 1px solid rgba(0, 0, 0, 0.05);
+            contain: none;
+        }
+
+        .work-kicker {
+            font-size: 0.78rem;
+            font-weight: 500;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .work-credits h3 {
+            font-family: var(--font-display);
+            font-size: clamp(1.7rem, 3.4cqw, 2.9rem);
+            font-weight: 400;
+            line-height: 1.02;
+            letter-spacing: -0.01em;
+            margin: 0.35rem 0 0.2rem;
+        }
+
+        .work-artist {
+            font-family: var(--font-display);
+            font-style: italic;
+            font-size: clamp(1.1rem, 1.8cqw, 1.4rem);
+            color: var(--text-muted);
+        }
+
+        .work-roles {
+            font-size: clamp(0.95rem, 1.3cqw, 1.05rem);
+            line-height: 1.45;
+            margin-top: 0.6rem;
+        }
+
+        .work-link {
+            align-self: flex-start;
+            margin-top: 0.9rem;
+            font-size: 0.95rem;
+            font-weight: 500;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            text-decoration: none;
+            position: relative;
+        }
+
+        .work-link::after {
+            content: '';
+            position: absolute;
+            bottom: -2px; left: 0;
+            width: 100%; height: 1px;
+            background: var(--accent);
+            transform: scaleX(0);
+            transform-origin: right;
+            transition: transform 0.4s ease;
+        }
+
+        .work-link:hover::after { transform: scaleX(1); transform-origin: left; }
+
+        /* A single-take film: one uninterrupted frame, the biggest on the page
+           (5 × 5 is a true 16:9), with the credits as the column beside it.
+           Once that column is too narrow to set a name in, the film takes the
+           full width and the credits become a band beneath it. */
+        .work-single .work-film { grid-area: 1 / 1 / 6 / 6; }
+        .work-single .work-credits { grid-area: 1 / 6 / 6 / 7; }
+
+        @container (max-width: 1100px) {
+            .work-single .work-film { grid-area: 1 / 1 / 7 / 7; }
+            .work-single .work-credits { grid-area: 7 / 1 / 9 / 7; }
+        }
+
+        .work-also { margin-bottom: 0; }
+
+        .work-also-label {
+            font-size: 0.78rem;
+            font-weight: 500;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            padding: 0 clamp(0.5rem, 2vw, 1.5rem) 1rem;
+        }
+
+        .work-also .work-film { display: block; }
+
+        /* Narrow screens: the fixed placements come off, and the stills fall
+           into the same two-column masonry as the gallery at that width, each
+           back at its own shape. The film and its credits span the top. */
+        @media (max-width: 760px) {
+            .work-grid { display: block; column-count: 2; column-gap: var(--gap); }
+            .work-tile {
+                position: relative;
+                grid-area: auto !important;
+                margin-bottom: var(--gap);
+                break-inside: avoid;
+                aspect-ratio: var(--ar);
+            }
+            .work-film, .work-credits { column-span: all; }
+            .work-credits { aspect-ratio: auto; gap: 1.5rem; }
+            .work-credits h3 { font-size: 2.1rem; }
+            .work-also .work-grid { column-count: 1; }
+            .work-with { text-align: left; }
+            .work-names { flex-direction: column; align-items: flex-start; }
+            .work-names li + li::before { content: none; }
+            .work-also .work-film { max-width: 420px; }
         }
 
         /* ---------- About / Contact sheets (over mosaic) ---------- */
@@ -517,6 +912,16 @@
                 transform: none;
             }
         }
+
+        .visually-hidden {
+            position: absolute !important;
+            width: 1px; height: 1px;
+            padding: 0; margin: -1px;
+            overflow: hidden;
+            clip: rect(0 0 0 0);
+            white-space: nowrap;
+            border: 0;
+        }
     </style>
 </head>
 <body class="is-loading">
@@ -525,8 +930,110 @@
     </div>
 
     <main class="main-content">
+        <!-- Visually hidden: the masonry is the headline, but search engines and
+             screen readers still need to be told what the page is. -->
+        <h1 class="visually-hidden">The Traversal — film photography by Jacob Nadal</h1>
         <section id="overview" aria-label="Photography overview">
             <div class="gallery-grid" id="gallery-grid"></div>
+        </section>
+
+        <!-- Work. Each film is a block of six columns; every tile is placed with
+             grid-area (row-start / column-start / row-end / column-end), and --ar
+             is its real shape, used when narrow screens fall back to masonry.
+             Media sits in data-src until the panel is first opened. Stills and
+             loops are cut from the films in _masters/work/. The collaborator is
+             the headline everywhere — header, film tile, credits — because the
+             name is what a visitor recognises first. -->
+        <section id="work" aria-label="Work" aria-hidden="true">
+            <div class="work-inner">
+                <header class="work-header">
+                    <h2>Work</h2>
+                    <div class="work-with">
+                        <p class="work-kicker">In collaboration with</p>
+                        <ul class="work-names">
+                            <li><button type="button" data-work-jump="work-strut">Uncle Strut</button></li>
+                            <li><button type="button" data-work-jump="work-nostalgia">Dirty Aesthetic</button></li>
+                            <li><button type="button" data-work-jump="work-swich">S’WICH × Audio‑Technica</button></li>
+                        </ul>
+                    </div>
+                </header>
+
+                <!-- Uncle Strut — Ain't Coming Back. One continuous take, so it gets
+                     one uninterrupted frame and no stills: cutting a single shot
+                     into a mosaic would suggest an edit that isn't there. The film
+                     is 5 columns × 5 rows (a true 16:9), the credits the column
+                     beside it. Placement lives in the stylesheet (.work-single) so
+                     it can restack when the column gets too narrow for the text. -->
+                <article class="work-feature work-single" aria-labelledby="work-strut">
+                    <div class="work-grid">
+                        <div class="work-tile work-film" data-youtube="gba-PbLc4qo" style="--ar: 16 / 9; background-color: #8c7e82;">
+                            <video data-src="assets/work/strut-loop.mp4?v=20260928" data-poster="assets/work/strut-loop.jpg?v=20260928" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true"></video>
+                            <span class="work-tag" aria-hidden="true">Uncle Strut</span>
+                            <button class="work-play" type="button" aria-label="Play Ain't Coming Back by Uncle Strut">
+                                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>
+                                Play film
+                            </button>
+                        </div>
+                        <div class="work-tile work-credits">
+                            <div>
+                                <p class="work-kicker">Lyric video · 2026</p>
+                                <h3 id="work-strut">Uncle Strut</h3>
+                                <p class="work-artist">Ain’t Coming Back</p>
+                                <p class="work-roles">One continuous take. Filmed, edited and colour graded.</p>
+                            </div>
+                            <a class="work-link" href="https://www.youtube.com/watch?v=gba-PbLc4qo" target="_blank" rel="noopener noreferrer">Watch on YouTube →</a>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- Dirty Aesthetic — Modern Nostalgia. Mirrored: film on the right. -->
+                <article class="work-feature" aria-labelledby="work-nostalgia">
+                    <div class="work-grid">
+                        <div class="work-tile work-film" data-youtube="WUQRlII35Ow" style="grid-area: 1 / 3 / 5 / 7; --ar: 16 / 9; background-color: #20150f;">
+                            <video data-src="assets/work/nostalgia-loop.mp4?v=20260928" data-poster="assets/work/nostalgia-loop.jpg?v=20260928" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true"></video>
+                            <span class="work-tag" aria-hidden="true">Dirty Aesthetic</span>
+                            <button class="work-play" type="button" aria-label="Play Modern Nostalgia by Dirty Aesthetic">
+                                <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>
+                                Play film
+                            </button>
+                        </div>
+                        <div class="work-tile work-credits" style="grid-area: 5 / 1 / 7 / 3;">
+                            <div>
+                                <p class="work-kicker">Music video · 2026</p>
+                                <h3 id="work-nostalgia">Dirty Aesthetic</h3>
+                                <p class="work-artist">Modern Nostalgia</p>
+                                <p class="work-roles">Co-produced: locations and concept. Edited and colour graded.</p>
+                            </div>
+                            <a class="work-link" href="https://www.youtube.com/watch?v=WUQRlII35Ow" target="_blank" rel="noopener noreferrer">Watch on YouTube →</a>
+                        </div>
+                        <div class="work-tile" style="grid-area: 1 / 1 / 5 / 3; --ar: 8 / 9; background-color: #584c41;"><img data-src="assets/work/nostalgia-04.jpg?v=20260928" width="960" height="1080" alt="A veiled figure in sunglasses, lit by candles"></div>
+                        <div class="work-tile" style="grid-area: 5 / 3 / 9 / 5; --ar: 8 / 9; background-color: #28201b;"><img data-src="assets/work/nostalgia-03.jpg?v=20260928" width="960" height="1080" alt="Profile in sunglasses among the cedars"></div>
+                        <div class="work-tile" style="grid-area: 5 / 5 / 7 / 7; --ar: 16 / 9; background-color: #434f44;"><img data-src="assets/work/nostalgia-02.jpg?v=20260928" width="1280" height="720" alt="A glowing white silhouette on a forest path"></div>
+                        <div class="work-tile" style="grid-area: 7 / 1 / 9 / 3; --ar: 16 / 9; background-color: #1d1009;"><img data-src="assets/work/nostalgia-01.jpg?v=20260928" width="1280" height="720" alt="A ring of candles in the forest at night"></div>
+                        <div class="work-tile" style="grid-area: 7 / 5 / 9 / 7; --ar: 16 / 9; background-color: #564334;"><img data-src="assets/work/nostalgia-05.jpg?v=20260928" width="1280" height="720" alt="White flowers and a lighter on a candlelit table"></div>
+                    </div>
+                </article>
+
+                <!-- Earlier commissions -->
+                <article class="work-feature work-also" aria-labelledby="work-swich">
+                    <p class="work-also-label">Also</p>
+                    <div class="work-grid">
+                        <a class="work-tile work-film" href="https://www.instagram.com/p/C3i_pjXPkxk/" target="_blank" rel="noopener noreferrer" aria-label="S'WICH × Audio-Technica on Instagram" style="grid-area: 1 / 1 / 5 / 3; --ar: 886 / 1098; background-color: #513e2f;">
+                            <video data-src="assets/work/swich-loop.mp4?v=20260928" data-poster="assets/work/swich-loop.jpg?v=20260928" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true"></video>
+                            <span class="work-tag" aria-hidden="true">S’WICH × Audio‑Technica</span>
+                        </a>
+                        <div class="work-tile work-credits" style="grid-area: 1 / 3 / 4 / 5;">
+                            <div>
+                                <p class="work-kicker">Commission</p>
+                                <h3 id="work-swich">S’WICH × Audio‑Technica</h3>
+                                <p class="work-artist">Bondi Beach</p>
+                                <p class="work-roles">Video production for a campaign between the restaurant and Audio‑Technica.</p>
+                            </div>
+                            <a class="work-link" href="https://www.instagram.com/p/C3i_pjXPkxk/" target="_blank" rel="noopener noreferrer">View on Instagram →</a>
+                        </div>
+                    </div>
+                </article>
+            </div>
         </section>
     </main>
 
@@ -536,7 +1043,7 @@
             <button class="sheet-close" type="button" data-close-sheet aria-label="Close about">Close</button>
             <div class="about-wrapper">
                 <div class="about-photo">
-                    <img src="assets/site/about.jpg?v=20260827" alt="Jacob Nadal" width="2200" height="1458" loading="lazy" decoding="async">
+                    <img src="assets/site/about-800.jpg?v=20261118" alt="Jacob Nadal" width="800" height="530" loading="lazy" decoding="async">
                 </div>
                 <div class="about-content">
                     <h2 id="about-title">About</h2>
@@ -583,6 +1090,7 @@
         <span class="nav-divider"></span>
         <ul class="nav-links">
             <li><a href="#overview" data-view="overview" class="active">Overview</a></li>
+            <li><a href="#work" data-view="work">Work</a></li>
             <li><a href="#about" data-view="about">About</a></li>
             <li><a href="#contact" data-view="contact">Contact</a></li>
         </ul>
@@ -593,9 +1101,47 @@
         <img src="" alt="" id="lightboxImg">
     </div>
 
-    <script src="gallery-manifest.js?v=20260827"></script>
+    <!-- Print shop. A layer on top of the gallery: it reads the lightbox rather
+         than being called by it, so nothing below needs to know it is here, and
+         a photograph with no Payment Links simply shows no button.
+         print-links.js is generated by scripts/sync-print-links.mjs. -->
+    <script>
+        // Warm the landing clip for the trip home, but only once this page has
+        // everything it needs. Same pattern as the mosaic prefetch in index.html.
+        // Desktop and phone get different encodes, so match index.html's
+        // 768px breakpoint rather than fetching one that will never play.
+        window.addEventListener('load', () => {
+            const warm = () => {
+                const l = document.createElement('link');
+                l.rel = 'prefetch';
+                l.href = (window.matchMedia('(max-width: 768px)').matches
+                    ? 'assets/video/mobile/icefields-1.mp4'
+                    : 'assets/video/icefields-1.mp4') + '?v=20260827';
+                document.head.appendChild(l);
+            };
+            if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 4000 });
+            else setTimeout(warm, 2000);
+        }, { once: true });
+    </script>
+    <script src="print-links.js"></script>
+    <script src="gallery-manifest.js?v=20261118"></script>
     <script>
         // Build overview gallery from GALLERY_MANIFEST
+        // Hand a held-back tile its real source. srcset must land before src:
+        // set the other way round, the browser starts fetching the full 2200px
+        // file and then a second, smaller one. Also called by print-shop.js.
+        function promoteTile(img) {
+            if (img.dataset.srcset) {
+                img.srcset = img.dataset.srcset;
+                delete img.dataset.srcset;
+            }
+            if (img.dataset.src) {
+                img.src = img.dataset.src;
+                delete img.dataset.src;
+            }
+        }
+        window.__promoteTile = promoteTile;
+
         (function buildGalleryFromManifest() {
             const grid = document.getElementById('gallery-grid');
             const items = window.GALLERY_MANIFEST || [];
@@ -628,6 +1174,16 @@
                     // native lazy-loading, whose margin is far too tight on iOS
                     // Safari — tiles were still arriving as they crossed the fold.
                     img.dataset.src = entry.src;
+                    // The full file stays on the tile for the lightbox and the
+                    // print shop; srcset/sizes let the tile itself take the
+                    // 800w or 1200w copy. sizes mirrors the column-count
+                    // breakpoints below: 1 column to 520px, 2 to 1000px, 4 from
+                    // 1600px, 3 otherwise.
+                    img.dataset.full = entry.src;
+                    if (entry.srcset) {
+                        img.dataset.srcset = entry.srcset;
+                        img.sizes = '(max-width: 520px) 100vw, (max-width: 1000px) 50vw, (min-width: 1600px) 25vw, 33vw';
+                    }
                     img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true });
                     wrap.appendChild(img);
                     frag.appendChild(wrap);
@@ -678,8 +1234,7 @@
 
             const start = (img) => {
                 if (!img.dataset.src) return;
-                img.src = img.dataset.src;
-                delete img.dataset.src;
+                promoteTile(img);
                 // An image already in the cache never fires load.
                 if (img.complete && img.naturalWidth > 0) img.classList.add('is-loaded');
             };
@@ -786,10 +1341,7 @@
                     // Photographs now start with their source held in data-src.
                     // Without this a tile the preloader had not reached yet would
                     // never fire load, and the veil would sit out its full timeout.
-                    if (img.dataset.src) {
-                        img.src = img.dataset.src;
-                        delete img.dataset.src;
-                    }
+                    if (img.dataset.src) promoteTile(img);
                     if (img.complete && img.naturalWidth > 0) { img.classList.add('is-loaded'); onOne(); }
                     else {
                         img.addEventListener('load', onOne, { once: true });
@@ -828,19 +1380,100 @@
             });
         })();
 
+        // ---------- Work ----------
+        // Nothing in the panel is fetched until someone opens it: the gallery is
+        // what almost every visitor came for, and the work stills and loops
+        // would otherwise compete with its first screen.
+        const workPanel = document.getElementById('work');
+        const workVideos = Array.from(workPanel.querySelectorAll('video'));
+        let workLoaded = false;
+
+        function loadWork() {
+            if (workLoaded) return;
+            workLoaded = true;
+            workPanel.querySelectorAll('img[data-src]').forEach(img => {
+                img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true });
+                img.decoding = 'async';
+                img.src = img.dataset.src;
+                delete img.dataset.src;
+                if (img.complete && img.naturalWidth > 0) img.classList.add('is-loaded');
+            });
+            workVideos.forEach(video => {
+                video.poster = video.dataset.poster;
+                video.src = video.dataset.src;
+                video.setAttribute('preload', 'metadata');
+            });
+        }
+
+        function syncWorkPlayback() {
+            const canPlay = workPanel.classList.contains('open')
+                && !prefersReducedMotion && !document.hidden
+                && !document.getElementById('lightbox').classList.contains('active');
+            workVideos.forEach(video => {
+                const rect = video.getBoundingClientRect();
+                const visible = rect.bottom > 0 && rect.top < window.innerHeight;
+                if (canPlay && visible && video.isConnected) video.play().catch(() => {});
+                else video.pause();
+            });
+        }
+
+        let workScrollFrame = 0;
+        workPanel.addEventListener('scroll', () => {
+            if (workScrollFrame) return;
+            workScrollFrame = requestAnimationFrame(() => {
+                workScrollFrame = 0;
+                syncWorkPlayback();
+            });
+        }, { passive: true });
+        document.addEventListener('visibilitychange', syncWorkPlayback);
+
+        // The loop is a silent preview; the film itself is YouTube's, swapped in
+        // on click so no third-party player loads for anyone who only looks.
+        workPanel.querySelectorAll('.work-film[data-youtube]').forEach(tile => {
+            tile.addEventListener('click', () => {
+                if (tile.classList.contains('is-playing')) return;
+                tile.classList.add('is-playing');
+                const video = tile.querySelector('video');
+                const iframe = document.createElement('iframe');
+                iframe.src = `https://www.youtube-nocookie.com/embed/${tile.dataset.youtube}?autoplay=1&rel=0&playsinline=1`;
+                iframe.title = tile.querySelector('.work-play')?.getAttribute('aria-label') || 'Film';
+                iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+                iframe.allowFullscreen = true;
+                if (video) video.remove();
+                tile.appendChild(iframe);
+                iframe.focus();
+            });
+        });
+
+        // Collaborator names in the header scroll to their film. Buttons rather
+        // than #fragment links, because the hash is what drives setView().
+        workPanel.querySelectorAll('[data-work-jump]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const target = document.getElementById(btn.dataset.workJump)?.closest('.work-feature');
+                if (!target) return;
+                const top = target.getBoundingClientRect().top
+                    - workPanel.getBoundingClientRect().top + workPanel.scrollTop - 12;
+                workPanel.scrollTo({ top, behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+            });
+        });
+
+        // Stills open in the gallery's own lightbox, bound further down.
+        const workStills = Array.from(workPanel.querySelectorAll('.work-tile img'));
+
         // ---------- View / sheet navigation ----------
-        // Overview = mosaic only. About/Contact = huge popup over the still-scrollable mosaic.
+        // Overview = mosaic only. Work = its own panel over the mosaic.
+        // About/Contact = huge popup over the still-scrollable mosaic.
         const navLinks = document.querySelectorAll('.nav-links a');
         const aboutSheet = document.getElementById('about-sheet');
         const contactSheet = document.getElementById('contact-sheet');
         const sheets = { about: aboutSheet, contact: contactSheet };
+        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         let galleryVideos = [];
         let activeView = 'overview';
         let sheetReturnFocus = null;
 
         function setView(view) {
-            if (view === 'work') view = 'overview'; // Work hidden for now
-            if (!['overview', 'about', 'contact'].includes(view)) view = 'overview';
+            if (!['overview', 'work', 'about', 'contact'].includes(view)) view = 'overview';
             const viewChanged = view !== activeView;
             const previousView = activeView;
 
@@ -854,11 +1487,20 @@
                 el.setAttribute('aria-hidden', open ? 'false' : 'true');
             });
 
+            const workOpen = view === 'work';
+            if (workOpen) loadWork();
+            workPanel.classList.toggle('open', workOpen);
+            workPanel.setAttribute('aria-hidden', workOpen ? 'false' : 'true');
+            requestAnimationFrame(syncWorkPlayback);
+
             if (view === 'overview') requestAnimationFrame(syncGalleryVideoPlayback);
             else galleryVideos.forEach(video => video.pause());
 
             if (viewChanged) {
-                if (view !== 'overview') {
+                if (view === 'work') {
+                    sheetReturnFocus = null;
+                    if (previousView === 'overview') workPanel.scrollTop = 0;
+                } else if (view !== 'overview') {
                     sheetReturnFocus = document.activeElement;
                     requestAnimationFrame(() => {
                         const closeButton = sheets[view]?.querySelector('[data-close-sheet]');
@@ -900,12 +1542,13 @@
         }
         window.addEventListener('hashchange', handleHashChange);
 
-        // On refresh / first load, always start at Overview — never restore About/Contact sheets.
+        // On refresh / first load, never restore About/Contact sheets.
         // In-session hash nav (clicking About/Contact) still works via hashchange above.
-        if (window.location.hash === '#about' || window.location.hash === '#contact' || window.location.hash === '#work') {
+        // #work is a page in its own right, so a link to it opens it.
+        if (window.location.hash === '#about' || window.location.hash === '#contact') {
             history.replaceState(null, '', window.location.pathname + window.location.search);
         }
-        setView('overview');
+        setView(window.location.hash === '#work' ? 'work' : 'overview');
 
         // Keep mosaic scrolling even when the cursor is over the popup card.
         // If the card itself can scroll, only hand off at its edges.
@@ -937,11 +1580,14 @@
         function openLightbox(img) {
             clearTimeout(lightboxClearTimer);
             lightboxReturnFocus = img;
-            lightboxImg.src = img.currentSrc || img.src;
+            // The full photograph, not currentSrc: the tile is showing an 800w
+            // or 1200w copy, which would look soft at lightbox size.
+            lightboxImg.src = img.dataset.full || img.currentSrc || img.src;
             lightboxImg.alt = img.alt;
             lightbox.classList.add('active');
             lightbox.setAttribute('aria-hidden', 'false');
             galleryVideos.forEach(video => video.pause());
+            workVideos.forEach(video => video.pause());
             requestAnimationFrame(() => {
                 requestAnimationFrame(() => lightboxClose.focus());
             });
@@ -957,11 +1603,25 @@
             });
         });
 
+        workStills.forEach(img => {
+            img.tabIndex = 0;
+            img.setAttribute('role', 'button');
+            img.setAttribute('aria-label', `Open ${img.alt}`);
+            img.addEventListener('click', () => openLightbox(img));
+            img.addEventListener('keydown', (event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    openLightbox(img);
+                }
+            });
+        });
+
         function closeLightbox() {
             if (!lightbox.classList.contains('active')) return;
             lightbox.classList.remove('active');
             lightbox.setAttribute('aria-hidden', 'true');
             requestAnimationFrame(syncGalleryVideoPlayback);
+            requestAnimationFrame(syncWorkPlayback);
             if (lightboxReturnFocus?.focus) {
                 try { lightboxReturnFocus.focus({ preventScroll: true }); }
                 catch (_) { lightboxReturnFocus.focus(); }
@@ -992,7 +1652,6 @@
 
         // Gallery videos: attach shortly before use and decode only while visible.
         const overviewPanel = document.getElementById('overview');
-        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         galleryVideos = Array.from(document.querySelectorAll('#gallery-grid .gallery-video video'));
 
         function forceFirstFrame(video) {
@@ -1025,6 +1684,7 @@
                 && !document.hidden
                 && !aboutSheet.classList.contains('open')
                 && !contactSheet.classList.contains('open')
+                && !workPanel.classList.contains('open')
                 && !lightbox.classList.contains('active');
         }
 
@@ -1164,5 +1824,8 @@
             }
         });
     </script>
+    <!-- Loaded last: it attaches to the finished lightbox and needs nothing from
+         the script above. Remove this one line and the shop is gone. -->
+    <script src="print-shop.js"></script>
 </body>
 </html>

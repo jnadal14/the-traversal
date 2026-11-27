@@ -3,9 +3,63 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Jacob Nadal — The Traversal</title>
+    <title>The Traversal — Film Photography by Jacob Nadal</title>
+    <meta name="description" content="Film photography by Jacob Nadal, a Vancouver photographer shooting landscapes and quiet moments on 35mm across British Columbia and the Rockies.">
+    <meta name="author" content="Jacob Nadal">
+    <meta name="theme-color" content="#0a0a0a">
+    <link rel="canonical" href="https://www.thetraversal.ca/">
     <link rel="icon" type="image/jpeg" href="assets/site/favicon.jpg">
     <link rel="apple-touch-icon" href="assets/site/favicon.jpg">
+    <!-- Link previews (iMessage, Slack, Instagram, search). Scrapers do not run
+         JavaScript and do not resolve relative URLs reliably, so everything here
+         is static and absolute. The image is unversioned on purpose: platforms
+         cache the card by URL for weeks, so if it changes, re-scrape it in the
+         Facebook Sharing Debugger rather than renaming it. Built by
+         scripts/make-og-image.py. -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="The Traversal">
+    <meta property="og:locale" content="en_CA">
+    <meta property="og:url" content="https://www.thetraversal.ca/">
+    <meta property="og:title" content="The Traversal — Film Photography by Jacob Nadal">
+    <meta property="og:description" content="Landscapes and quiet moments on 35mm film, from the Rockies to the Pacific coast. A portfolio by Vancouver photographer Jacob Nadal.">
+    <meta property="og:image" content="https://www.thetraversal.ca/assets/site/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Takakkaw Falls dropping down a cliff face in Yoho National Park, shot on film">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="The Traversal — Film Photography by Jacob Nadal">
+    <meta name="twitter:description" content="Landscapes and quiet moments on 35mm film, from the Rockies to the Pacific coast.">
+    <meta name="twitter:image" content="https://www.thetraversal.ca/assets/site/og-image.jpg">
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "WebSite",
+                "@id": "https://www.thetraversal.ca/#website",
+                "url": "https://www.thetraversal.ca/",
+                "name": "The Traversal",
+                "inLanguage": "en-CA",
+                "author": { "@id": "https://www.thetraversal.ca/#jacob" }
+            },
+            {
+                "@type": "Person",
+                "@id": "https://www.thetraversal.ca/#jacob",
+                "name": "Jacob Nadal",
+                "jobTitle": "Film photographer",
+                "url": "https://www.thetraversal.ca/",
+                "image": "https://www.thetraversal.ca/assets/site/about.jpg",
+                "address": {
+                    "@type": "PostalAddress",
+                    "addressLocality": "Vancouver",
+                    "addressRegion": "BC",
+                    "addressCountry": "CA"
+                },
+                "sameAs": ["https://www.instagram.com/thetraversal/"]
+            }
+        ]
+    }
+    </script>
     <!-- Preload first-screen media + warm the mosaic so enter feels instant.
          Desktop pulls the 1080p landscape encode, phones the portrait crop, so
          neither downloads pixels the other will never show. Each poster is
@@ -34,14 +88,6 @@
             --font-display: 'Cormorant Garamond', serif;
             --font-body: 'Darker Grotesque', sans-serif;
             --hint-clearance: 4.5rem;
-            /* How much of a slide's bottom edge the browser chrome is currently
-               covering: zero once the address bar has retracted, its height
-               while it is on screen. Slides are sized in lvh so the bar cannot
-               move them; this is what keeps the caption above the bar instead,
-               and it moves one small element rather than all 24 slides.
-               Falls back to 0 anywhere without dvh/lvh. */
-            --chrome-bottom: 0px;
-            --chrome-bottom: calc(100lvh - 100dvh);
         }
 
         * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -51,60 +97,50 @@
             outline-offset: 4px;
         }
 
+        /* The page never scrolls. Every earlier version of this landing page
+           moved real document scroll — three stacked copies of the slides, with
+           a teleport back to the middle copy once the page came to rest — and
+           nearly every bug it ever had came from that teleport racing something
+           else: iOS momentum, the address bar resizing the viewport, CSS snap,
+           a layout that had not happened yet. A fixed stage has none of those
+           to race. Gestures move slides with transforms; nothing else moves.
+           It also means Safari's toolbar never retracts, so the viewport is a
+           single fixed size for the whole visit. */
         html, body {
+            height: 100%;
+            overflow: hidden;
+            overscroll-behavior: none;
             background: var(--bg);
             color: var(--text);
             font-family: var(--font-body);
             -webkit-font-smoothing: antialiased;
-            overscroll-behavior-y: none;
-            -webkit-overflow-scrolling: touch;
-            /* Infinite loop remaps scroll — hide the bar so it never jumps */
-            scrollbar-width: none;
-        }
-        html::-webkit-scrollbar,
-        body::-webkit-scrollbar {
-            display: none;
-            width: 0;
-            height: 0;
-        }
-
-        /* Touch devices keep scrolling on Safari's compositor, matching the
-           native-touch path used by the Dirty Aesthetic site. */
-        html.native-snap {
-            scroll-behavior: auto;
-            scroll-snap-type: y mandatory;
-        }
-        html.native-snap .slide {
-            scroll-snap-align: start;
-            scroll-snap-stop: always;
         }
 
         a { color: inherit; text-decoration: none; }
 
         /* ---------- Slides ---------- */
-        .slides { width: 100%; }
+        .slides {
+            position: fixed;
+            inset: 0;
+            overflow: hidden;
+            /* The stage reads every touch itself. Without this the browser
+               would claim vertical drags as pans or pull-to-refresh. */
+            touch-action: none;
+            background: #050505;
+        }
 
+        /* Stacked, not flowed. Only the slide on screen and its two neighbours
+           are visible at any moment (script sets .is-near); the rest stay
+           hidden so the compositor never carries more than three layers. */
         .slide {
-            position: relative;
-            width: 100%;
-            /* lvh, NOT dvh. This was dvh, to keep the caption clear of the iOS
-               address bar — but dvh re-resolves as that bar retracts, and with
-               24 slides stacked that resized every one of them at once: the
-               document grew ~2000px, the slide under the reader moved by eight
-               times the chrome height, and every scroll-snap point relocated
-               mid-gesture. WebKit has no scroll anchoring to absorb it, so the
-               first swipe of every visit lurched by most of a slide.
-               lvh is the LARGE viewport — a fixed number that the address bar
-               cannot move — so the geometry is now static and snap points stay
-               put. The chrome clearance dvh was really being used for is handled
-               on its own below, by --chrome-bottom, which moves only the caption.
-               vh first as the fallback; on iOS Safari vh already means lvh. */
-            height: 100vh;
-            height: 100lvh;
+            position: absolute;
+            inset: 0;
+            visibility: hidden;
             overflow: hidden;
             overflow: clip;
             contain: paint;
             cursor: pointer;
+            transform: translate3d(0, 100%, 0);
             background: #050505;
         }
 
@@ -147,6 +183,8 @@
         /* Safari can briefly paint a video element black on a cold/private load,
            even when the native poster attribute is present. Keep a real image
            above it until the browser confirms that a video frame is drawable. */
+        .slide.is-near { visibility: visible; }
+
         .slide-media .video-poster {
             z-index: 1;
             pointer-events: none;
@@ -173,7 +211,7 @@
             position: absolute;
             left: clamp(1.25rem, 5vw, 4rem);
             right: clamp(1.25rem, 5vw, 4rem);
-            bottom: calc(var(--hint-clearance) + env(safe-area-inset-bottom, 0px) + var(--chrome-bottom));
+            bottom: calc(var(--hint-clearance) + env(safe-area-inset-bottom, 0px));
             z-index: 2;
             display: flex;
             align-items: baseline;
@@ -193,16 +231,6 @@
         .slide.is-active .slide-caption {
             opacity: 1;
             transform: translateY(0);
-        }
-
-        /* A loop remap swaps the page onto the identical slide one run away.
-           Not a pixel on screen changes — but is-active moves to a different
-           element, which restarted the caption's entrance on a photograph that
-           visibly did not change. That flicker was the most legible tell that
-           the infinite scroll was a trick. Suppressed for the one frame the
-           remap takes, then transitions come straight back. */
-        html.caption-instant .slide-caption {
-            transition: none;
         }
 
         /* The portrait encodes are already cropped to the framing these rules
@@ -257,6 +285,10 @@
             pointer-events: none;
         }
 
+        /* The link used to be the flex item, which blockified it. Inside the h1
+           it is an inline box again, so restore block explicitly. */
+        .brand-heading { font: inherit; min-width: 0; }
+        .brand-heading .brand-mark { display: block; }
         .brand-mark { pointer-events: auto; min-width: 0; }
 
         .brand-mark .name {
@@ -386,13 +418,9 @@
             opacity: 1;
             visibility: visible;
             pointer-events: auto;
-            /* The veil is opaque but it used to let the page scroll underneath
-               it: a visitor who swipes at the loading screen — which is what
-               people do — moved one or two slides blind, and then the veil
-               lifted somewhere they did not choose. touch-action: none makes
-               the overlay swallow gestures that start on it, without touching
-               the document's own overflow (setting overflow:hidden on a
-               scrolled document clamps scrollY on iOS and would undo the seat). */
+            /* A visitor who swipes at the loading screen — which is what people
+               do — must not move slides blind underneath it. The veil takes
+               the gesture, and the stage ignores input while it is up. */
             touch-action: none;
         }
         /* First paint: solid cover, no fade-in flash. Fade only on leave. */
@@ -472,7 +500,7 @@
                 flex-direction: column;
                 align-items: flex-start;
                 gap: 0.35rem;
-                bottom: calc(var(--hint-clearance) + env(safe-area-inset-bottom, 0px) + var(--chrome-bottom));
+                bottom: calc(var(--hint-clearance) + env(safe-area-inset-bottom, 0px));
             }
 
             .slide-index { padding-top: 0; font-size: 0.8rem; }
@@ -525,7 +553,7 @@
             .slide-rail { display: none; }
 
             .slide-caption {
-                bottom: calc(var(--hint-clearance) + env(safe-area-inset-bottom, 0px) + var(--chrome-bottom));
+                bottom: calc(var(--hint-clearance) + env(safe-area-inset-bottom, 0px));
             }
 
             .slide-title { font-size: clamp(1.25rem, 4vh, 1.85rem); }
@@ -536,10 +564,14 @@
 </head>
 <body class="is-arriving">
     <header class="top-bar">
-        <a class="brand-mark" href="mosaic.html" data-enter>
-            <span class="name">Jacob Nadal</span>
-            <span class="tagline">The Traversal</span>
-        </a>
+        <!-- The page's one h1. Search engines read it as what the page is about;
+             reset below so it looks exactly like the plain link did. -->
+        <h1 class="brand-heading">
+            <a class="brand-mark" href="mosaic.html" data-enter>
+                <span class="name">Jacob Nadal</span>
+                <span class="tagline">The Traversal</span>
+            </a>
+        </h1>
         <a class="enter-link" href="mosaic.html" data-enter>Enter <span class="arrow">→</span></a>
     </header>
 
@@ -555,7 +587,8 @@
         <span class="enter-veil-text">The Traversal</span>
     </div>
 
-    <!-- Unveil failsafe: runs even if Lenis fails to load. -->
+    <!-- Unveil failsafe: a separate script, so the veil still lifts even if
+         the main one below throws. -->
     <script>
         (function () {
             function clearArriveVeil() {
@@ -571,13 +604,8 @@
             window.__clearArriveVeil = clearArriveVeil;
         })();
     </script>
-    <!-- No Lenis here any more. The section stepper below owns the wheel, so the
-         only thing left for a smooth-scroll library to do was run the transition
-         — and routing that through lenis.scrollTo() meant a whole dependency
-         sitting between a gesture and the page moving. The Dirty Aesthetic
-         landing page tweens window.scrollTo() directly for exactly this reason. -->
     <script>
-        // Landing slides — edit this list to change the infinite loop.
+        // Landing slides — edit this list to change the loop.
         // type: 'image' | 'video'.  sub is optional (leave '' to hide).
         // Video slides name a clip; pickMedia() resolves it to the landscape or
         // portrait encode plus the matching poster.
@@ -586,12 +614,31 @@
             { type: 'video', clip: 'icefields-1'   ,                      title: 'Icefields Parkway', sub: 'Banff National Park' },
             { type: 'image', src: 'assets/photos/01.jpg',                        title: 'Takakkaw Falls', sub: 'Yoho National Park' },
             { type: 'image', src: 'assets/photos/cass-and-aiden.jpg',       title: 'Back to Me',      sub: 'Dirty Aesthetic · Cover Art' },
-            { type: 'image', src: 'assets/photos/03.jpg',                        title: 'King\u2019s Peak', sub: 'Strathcona Provincial Park' },
+            { type: 'image', src: 'assets/photos/03.jpg',                        title: 'King’s Peak', sub: 'Strathcona Provincial Park' },
             { type: 'video', clip: 'fire-lookout-1',                   title: 'Hidden Lake Lookout', sub: 'North Cascades' },
             { type: 'image', src: 'assets/photos/man-under-snowy-mountain.jpg', title: 'Whistler',    sub: 'Avalanche Safety Training' },
             { type: 'video', clip: 'saskatchewan-1',                             title: 'Saskatchewan', sub: 'Windmill', focus: 'left' },
             { type: 'image', src: 'assets/photos/06.jpg',                        title: 'Kokanee Glacier', sub: 'Provincial Park' },
         ];
+
+        // ---------------------------------------------------------------------
+        // How this page works
+        //
+        // The slides sit stacked in one fixed, full-screen stage, and the page
+        // itself never scrolls. A position `pos` (in slides, unbounded) says
+        // where the stage is looking; each slide is translated by its distance
+        // from pos, wrapped around the ring, so the loop is infinite by plain
+        // modular arithmetic. Wheel, swipe, keys and the rail all do the same
+        // thing: animate pos to a whole number.
+        //
+        // This replaces an engine built on document scroll: three copies of the
+        // slides, and a scrollTo() back to the middle copy once the page came to
+        // rest. That teleport had to race iOS momentum, the address bar resizing
+        // the viewport, CSS snap and zero-size first layouts, and the git
+        // history is mostly the record of it losing. With no scroll there is
+        // nothing to race. The wheel arbitration below is the one part carried
+        // over intact — it was tuned against recorded device traces.
+        // ---------------------------------------------------------------------
 
         const MOSAIC_URL = 'mosaic.html';
         const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -603,27 +650,6 @@
         // would crop it far harder than the landscape encode ever was.
         const mobileLayoutMQ = window.matchMedia('(max-width: 768px)');
         let isMobileLayout = mobileLayoutMQ.matches;
-        // Dirty Aesthetic's smooth touch behavior comes from leaving iOS on
-        // native scrolling (Lenis syncTouch is disabled there). Do the same:
-        // Safari keeps CSS scroll-snap, while desktop gets the section stepper.
-        //
-        // Recomputed, not latched. This was a const read once at parse time, and
-        // matchMedia can report the pre-layout width — a page opened in a
-        // background tab measures zero and therefore "mobile". A desktop that
-        // guessed wrong here kept CSS mandatory snap and never attached the wheel
-        // stepper, and under mandatory snap a single wheel notch moves ~100px of a
-        // full-viewport slide, never crosses the halfway point and snaps straight
-        // back: the page simply refuses to scroll. applyScrollMode() below moves
-        // it to whichever path the current viewport actually calls for.
-        let useNativeScroll = reduceMotion || isTouch || isMobileLayout;
-        // The loop is infinite everywhere. Touch used to build a single finite run
-        // so Safari never had to remap scroll during momentum, but that made the
-        // last slide a dead end on exactly the devices most people arrive on.
-        // normalizeLoop() only ever remaps between gestures — scheduleNativeRecenter()
-        // waits for touchend and a settled scroll — so the jump never lands mid-fling,
-        // and it swaps between identical runs, so no pixel on screen changes.
-        // Reduced-motion still opts out: remapping scroll is itself motion.
-        const useInfiniteLoop = !reduceMotion;
 
         // A 16:9 clip in a portrait phone viewport gets cropped to a narrow strip
         // by object-fit: cover and then upscaled ~2.3x — that upscale, not the
@@ -639,29 +665,15 @@
             };
         }
 
-        // Always start from the first real slide on (re)load.
-        if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
-
         // ---------- Build slides ----------
-        // Desktop keeps three complete runs for its document-scroll loop.
-        // Touch/mobile builds one finite run so Safari never has to remap or
-        // transform the page during momentum.
         const slidesEl = document.getElementById('slides');
-        const frag = document.createDocumentFragment();
-        // Don't name this `N` — Lenis's minified bundle declares a global `N`.
         const SLIDE_COUNT = LANDING_SLIDES.length;
-        const LOOP_COPIES = useInfiniteLoop ? 3 : 1;
-        const MIDDLE_COPY = useInfiniteLoop ? 1 : 0;
-        const IDX_FIRST_REAL = SLIDE_COUNT * MIDDLE_COPY;
+        const wrapIndex = (i) => ((i % SLIDE_COUNT) + SLIDE_COUNT) % SLIDE_COUNT;
 
-        function createSlide(item, displayIndex, opts = {}) {
+        function createSlide(item, index, opts = {}) {
             const slide = document.createElement('section');
             slide.className = 'slide';
-            const copyIndex = opts.copy ?? MIDDLE_COPY;
-            const isMiddleCopy = copyIndex === MIDDLE_COPY;
-            slide.dataset.copy = String(copyIndex);
-            slide.dataset.slideIndex = String(displayIndex);
-            if (!isMiddleCopy) slide.setAttribute('aria-hidden', 'true');
+            slide.dataset.slideIndex = String(index);
 
             const media = document.createElement('div');
             media.className = 'slide-media';
@@ -699,17 +711,17 @@
                 // Do not uncover Safari's native video surface until playback
                 // actually begins; a loaded-but-blocked video shows a play icon.
                 v.addEventListener('playing', markVideoFrameReady);
+                // A clip that Safari let load but declined to start (Low Power
+                // Mode, a cold private window) gets another try once it can
+                // actually play, if it is still the slide on screen.
+                v.addEventListener('canplay', () => {
+                    if (index === activeIndex && !navigating) playLandingVideo(v);
+                });
 
-                // Only the opening slide loads eagerly. The duplicate copies used
-                // to preload metadata too, on the theory that the loop seam could
-                // land on one — but the seam is fixed at 2.5 slides either side of
-                // the run boundary, which lands on image slides both ways, so the
-                // observer below can attach them like any other clip.
-                if (opts.priority) {
-                    v.src = resolved.src;
-                } else {
-                    v.dataset.src = resolved.src;
-                }
+                // Only the opening slide loads eagerly; the rest are attached by
+                // primeNeighbours() one slide ahead of the visitor.
+                if (opts.priority) v.src = resolved.src;
+                else v.dataset.src = resolved.src;
                 media.appendChild(v);
                 if (resolved.poster) {
                     const poster = document.createElement('img');
@@ -720,32 +732,24 @@
                     poster.loading = opts.priority ? 'eager' : 'lazy';
                     poster.decoding = 'async';
                     if (opts.priority) poster.fetchPriority = 'high';
-                    else if (!isMiddleCopy) poster.fetchPriority = 'low';
                     media.appendChild(poster);
                 }
             } else {
                 const img = document.createElement('img');
                 img.src = resolved.src;
-                img.alt = item.title;
+                img.alt = item.title + (item.sub ? ', ' + item.sub : '');
                 img.loading = opts.priority || opts.nearby ? 'eager' : 'lazy';
                 img.decoding = 'async';
                 // The slide after the opening clip is the first thing a visitor
-                // scrolls to, and it is the heaviest photograph on the page, so it
+                // moves to, and it is the heaviest photograph on the page, so it
                 // needs the same priority as the hero rather than eager-but-idle.
                 if (opts.priority || opts.nearby) img.fetchPriority = 'high';
-                // The outer two runs are duplicates of the middle one. Nobody can
-                // reach them without first scrolling a long way, but they are in
-                // the DOM from the start, and on a phone the browser was pulling
-                // ~2MB of them — photographs positioned BEHIND the visitor —
-                // while the opening clip was still arriving. They stay lazy; this
-                // just stops them bidding against the hero for the connection.
-                else if (!isMiddleCopy) img.fetchPriority = 'low';
                 media.appendChild(img);
             }
 
             const caption = document.createElement('div');
             caption.className = 'slide-caption';
-            const idx = String(displayIndex + 1).padStart(2, '0');
+            const idx = String(index + 1).padStart(2, '0');
             caption.innerHTML =
                 '<span class="slide-index">' + idx + '</span>' +
                 '<span class="slide-title-wrap">' +
@@ -758,104 +762,211 @@
             return slide;
         }
 
-        for (let copy = 0; copy < LOOP_COPIES; copy++) {
-            LANDING_SLIDES.forEach((item, i) => {
-                const isOpeningSlide = copy === MIDDLE_COPY && i === 0;
-                const isOpeningNeighbor = copy === MIDDLE_COPY && i === 1;
-                frag.appendChild(createSlide(item, i, {
-                    copy,
-                    priority: isOpeningSlide,
-                    nearby: isOpeningNeighbor,
-                }));
-            });
-        }
-
+        const frag = document.createDocumentFragment();
+        LANDING_SLIDES.forEach((item, i) => {
+            frag.appendChild(createSlide(item, i, { priority: i === 0, nearby: i === 1 }));
+        });
         slidesEl.appendChild(frag);
-        const slideEls = Array.from(document.querySelectorAll('.slide'));
+        const slideEls = Array.from(slidesEl.querySelectorAll('.slide'));
         const mediaEls = slideEls.map(s => s.firstElementChild);
-        // Physical slide index -> its video, so the scroll loop never has to run
-        // a querySelector or walk the DOM per frame.
         const videoByIndex = new Map();
         slideEls.forEach((slide, i) => {
             const v = slide.querySelector('video');
             if (v) videoByIndex.set(i, v);
         });
 
-        // Every slide is exactly one viewport tall and they are stacked in order,
-        // so slide i's top is (i * SLIDE_H - scroll). Measuring that once and doing
-        // arithmetic replaces what used to be ~33 getBoundingClientRect() calls per
-        // frame across the parallax and video-visibility passes — each of which
-        // forced a synchronous layout while transforms were being written.
-        let SLIDE_H = 1;
-        function measureSlideHeight() {
-            const measured = (slideEls[IDX_FIRST_REAL] && slideEls[IDX_FIRST_REAL].offsetHeight) || 0;
-            const next = measured > 200 ? measured : (window.innerHeight || 0);
-            // Only ever latch onto a plausible height. Taking a zero here — layout
-            // not settled, or a tab that loaded in the background — would make
-            // every slide index and scroll target derived from it meaningless,
-            // which reads to a visitor as the page refusing to scroll.
-            if (next > 200) SLIDE_H = next;
+        // ---------- Stage ----------
+        // pos is where the stage is looking, in slides. It is deliberately not
+        // wrapped: a step from slide 7 to "8" is a plain +1 that renders as
+        // slide 0, so a transition never has to travel back through the ring.
+        let pos = 0;
+        let activeIndex = -1;
+        let navigating = false;
+
+        // Parallax: each slide's media drifts against the slide as it moves,
+        // the same amounts the scrolling version used. Phones have no overscan
+        // on the media (see the 768px rules), so a shift there would show an
+        // edge; they get none.
+        const PARALLAX_AMOUNT = isTouch ? -3.2 : -5.5;
+        const parallaxOn = () => !reduceMotion && !isMobileLayout;
+
+        // Signed distance from pos to slide i, wrapped into [-N/2, N/2), so
+        // every slide is measured the short way round the ring.
+        function offsetOf(i) {
+            let d = (i - pos) % SLIDE_COUNT;
+            if (d < -SLIDE_COUNT / 2) d += SLIDE_COUNT;
+            else if (d >= SLIDE_COUNT / 2) d -= SLIDE_COUNT;
+            return d;
         }
-        measureSlideHeight();
-        // Re-measure whenever the viewport genuinely changes size, and re-seat
-        // onto the slide the visitor was already on.
-        //
-        // Slides are sized in lvh now, so the iOS address bar retracting no
-        // longer resizes anything and the common case here is a no-op — this
-        // exists for real size changes: rotation, split view, a desktop window
-        // being dragged. Three things had to change:
-        //
-        //  1. It bailed out entirely when the timer landed during a touch, and
-        //     nothing re-armed it — the re-measure was discarded, not deferred,
-        //     so SLIDE_H could stay wrong for the rest of the session. It now
-        //     reschedules itself instead.
-        //  2. touchActive is false throughout the momentum tail, and isSnapping
-        //     is never set on the touch path at all, so neither flag kept this
-        //     off a live fling. It now also waits for the scroll to be still.
-        //  3. It re-seated even when the height had not actually changed, which
-        //     turned a stray resize into a visible jump for no reason.
-        let viewportSettle = 0;
-        function onViewportChange() {
-            clearTimeout(viewportSettle);
-            // Capture the slide first: measuring changes what "current" means.
-            const wasOn = Math.round(currentScroll() / SLIDE_H);
-            const settle = () => {
-                // Defer, never discard: a dropped re-measure leaves SLIDE_H
-                // stale and every index derived from it wrong.
-                if (touchActive || isSnapping || !scrollIsStill()) {
-                    viewportSettle = setTimeout(settle, 120);
-                    return;
-                }
-                const before = SLIDE_H;
-                const wasReal = slideHeightIsReal();
-                measureSlideHeight();
-                if (SLIDE_H === before) return;   // nothing moved; don't yank
-                if (!wasReal) {
-                    // First real layout after parsing against a zero-size
-                    // viewport. wasOn was derived from the placeholder height and
-                    // means nothing, and the loop is still unarmed — start clean
-                    // on the opening slide instead of trusting a bogus index.
-                    armLoop();
-                    seatAtFirstReal();
+
+        // Writes only, and only to the slides that can be seen. Nothing here
+        // reads layout, so a frame costs at most three transform writes.
+        // undefined = "unknown", forcing a write; null = "hidden".
+        const lastOffset = new Array(SLIDE_COUNT).fill(undefined);
+        function render() {
+            const parallax = parallaxOn();
+            for (let i = 0; i < SLIDE_COUNT; i++) {
+                const d = offsetOf(i);
+                // Within one slide of the viewport: on screen or the next thing
+                // a drag will reveal.
+                const near = Math.abs(d) <= 1;
+                const key = near ? d : null;
+                if (lastOffset[i] === key) continue;
+                lastOffset[i] = key;
+                const slide = slideEls[i];
+                slide.classList.toggle('is-near', near);
+                if (!near) continue;
+                slide.style.transform = 'translate3d(0,' + (d * 100).toFixed(3) + '%,0)';
+                mediaEls[i].style.transform = parallax
+                    ? 'translate3d(0,' + (d * PARALLAX_AMOUNT).toFixed(2) + '%,0)'
+                    : '';
+            }
+        }
+        function rerender() {
+            lastOffset.fill(undefined);
+            render();
+        }
+
+        // Drives the caption reveal, the rail and which clip plays. Changes the
+        // moment a transition starts, so the caption is already settling in as
+        // its photograph arrives.
+        const railTicks = [];
+        function setActive(index) {
+            if (index === activeIndex) return;
+            if (slideEls[activeIndex]) {
+                slideEls[activeIndex].classList.remove('is-active');
+                slideEls[activeIndex].setAttribute('aria-hidden', 'true');
+            }
+            activeIndex = index;
+            slideEls[index].classList.add('is-active');
+            slideEls[index].removeAttribute('aria-hidden');
+            railTicks.forEach((tick, t) => {
+                const on = t === index;
+                tick.classList.toggle('is-active', on);
+                tick.setAttribute('aria-current', on ? 'true' : 'false');
+            });
+            primeNeighbours(index);
+        }
+        slideEls.forEach(s => s.setAttribute('aria-hidden', 'true'));
+
+        // ---------- Transitions ----------
+        // Symmetric ease: the slide leaves and arrives at rest, which reads as one
+        // deliberate move rather than a throw that decays.
+        const easeInOutCubic = (t) => t < 0.5
+            ? 4 * t * t * t
+            : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        // After a drag the slide is already moving under the finger; easing in
+        // again from rest would read as a hitch, so it only decelerates.
+        const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+        // How long one full-slide transition runs. The wheel arbitration below
+        // reads animatingUntil to know when a gesture is still in flight.
+        const SECTION_DURATION = 620;
+        let animatingUntil = 0;
+        let target = 0;
+        let tweenFrame = 0;
+        let tweenToken = 0;
+
+        function isAnimating() {
+            return tweenFrame !== 0;
+        }
+
+        function stopTween() {
+            if (tweenFrame) cancelAnimationFrame(tweenFrame);
+            tweenFrame = 0;
+            animatingUntil = 0;
+            tweenToken++;
+        }
+
+        // Move the stage to slide `to` (unwrapped). Retargeting mid-flight is
+        // the normal case — a second swipe, a held arrow key — and simply starts
+        // a new tween from wherever the stage is now.
+        function goTo(to, opts = {}) {
+            target = to;
+            primeReady = true;
+            setActive(wrapIndex(to));
+
+            const from = pos;
+            const distance = to - from;
+            if (tweenFrame) cancelAnimationFrame(tweenFrame);
+            tweenFrame = 0;
+            const token = ++tweenToken;
+
+            if (reduceMotion || Math.abs(distance) < 0.001) {
+                pos = to;
+                animatingUntil = 0;
+                render();
+                settle();
+                return;
+            }
+
+            // A spring-back from a short drag covers a fraction of a slide and
+            // should take a fraction of the time.
+            const duration = SECTION_DURATION * Math.min(1, Math.max(0.4, Math.abs(distance)));
+            const ease = opts.fromDrag ? easeOutCubic : easeInOutCubic;
+            const start = performance.now();
+            animatingUntil = start + duration;
+
+            const step = (now) => {
+                if (token !== tweenToken) return;
+                const t = Math.min(1, (now - start) / duration);
+                pos = from + distance * ease(t);
+                render();
+                if (t < 1) {
+                    tweenFrame = requestAnimationFrame(step);
                 } else {
-                    const y = realSnapIndex(wasOn) * SLIDE_H;
-                    if (Math.abs(window.scrollY - y) > 1) scrollImmediately(y);
-                    lastScroll = y;
+                    tweenFrame = 0;
+                    settle();
                 }
-                resetParallax();
-                syncLandingVideos();
-                updateActiveSlide(true);
             };
-            viewportSettle = setTimeout(settle, 120);
+            tweenFrame = requestAnimationFrame(step);
+            // After the tween is registered, so the outgoing clip counts as
+            // still on screen and keeps playing until it has left.
+            syncLandingVideos();
+
+            // rAF stops dead in a background tab. Land the transition on a timer
+            // too, or the stage could come back frozen between two slides.
+            setTimeout(() => {
+                if (token !== tweenToken || !tweenFrame) return;
+                cancelAnimationFrame(tweenFrame);
+                tweenFrame = 0;
+                pos = to;
+                render();
+                settle();
+            }, duration + 150);
         }
-        window.addEventListener('resize', onViewportChange, { passive: true });
-        if (window.visualViewport) {
-            window.visualViewport.addEventListener('resize', onViewportChange, { passive: true });
+
+        function settle() {
+            animatingUntil = 0;
+            // Keep pos small. Rendering is modular so this changes nothing on
+            // screen; it just stops the number drifting over a long visit.
+            const shift = Math.floor(pos / SLIDE_COUNT) * SLIDE_COUNT;
+            if (shift) {
+                pos -= shift;
+                target -= shift;
+            }
+            pos = Math.round(pos);
+            render();
+            syncLandingVideos();
+        }
+
+        // One step from the slide already being travelled to, not from the
+        // mid-flight position, so a quick second gesture always means "one more".
+        function step(dir) {
+            const from = isAnimating() ? target : Math.round(pos);
+            goTo(from + dir);
+        }
+
+        // Jump to a slide by its index, the short way round the ring.
+        function goToIndex(index) {
+            const from = isAnimating() ? target : Math.round(pos);
+            let delta = index - wrapIndex(from);
+            if (delta > SLIDE_COUNT / 2) delta -= SLIDE_COUNT;
+            else if (delta < -SLIDE_COUNT / 2) delta += SLIDE_COUNT;
+            goTo(from + delta);
         }
 
         // ---------- Enter navigation ----------
-        let navigating = false;
-
         function revealLanding(force) {
             if (!force && navigating) return;
             navigating = false;
@@ -877,8 +988,8 @@
             if (navigating) return;
             navigating = true;
             window.__landingNavigating = true;
-            document.querySelectorAll('.slide-media video').forEach(video => video.pause());
-            if (tweenFrame) { cancelAnimationFrame(tweenFrame); tweenFrame = 0; }
+            stopTween();
+            landingVideos.forEach(video => video.pause());
             const v = document.getElementById('enterVeil');
             if (v) {
                 v.classList.remove('is-fading');
@@ -891,534 +1002,121 @@
             el.addEventListener('click', (e) => { e.preventDefault(); enterSite(); });
         });
 
+        function veilIsUp() {
+            return document.body.classList.contains('is-arriving');
+        }
+
+        // ---------- Touch: drag the stage ----------
+        // The slide follows the finger, then either completes the step or
+        // springs back. Pointer events cover touch and pen; a mouse is left
+        // alone so a click still means "enter", and the wheel moves slides.
+        //
+        // Every pointer's down/move is still tracked, because a click that ends
+        // a drag must not enter the site.
+        const DRAG_COMMIT = 0.18;     // fraction of the viewport that commits a step
+        const FLICK_VELOCITY = 0.4;   // px/ms; a quick short flick also commits
+        const TAP_SLOP = 10;          // px of travel before a press counts as a drag
         let downX = 0, downY = 0, moved = false;
+        let drag = null;
+
         slidesEl.addEventListener('pointerdown', (e) => {
             downX = e.clientX; downY = e.clientY; moved = false;
+            if (e.pointerType === 'mouse' || !e.isPrimary || navigating || veilIsUp()) return;
+            // Catch the stage mid-flight: the finger takes over from wherever
+            // the transition had got to, and steps are counted from where it
+            // was headed.
+            const wasAnimating = isAnimating();
+            const base = wasAnimating ? target : Math.round(pos);
+            stopTween();
+            drag = {
+                id: e.pointerId,
+                startY: e.clientY,
+                startPos: pos,
+                base,
+                height: slidesEl.clientHeight || window.innerHeight || 1,
+                samples: [{ y: e.clientY, t: e.timeStamp }],
+                wasAnimating,
+            };
+            try { slidesEl.setPointerCapture(e.pointerId); } catch (_) {}
         });
+
         slidesEl.addEventListener('pointermove', (e) => {
-            if (Math.abs(e.clientX - downX) > 10 || Math.abs(e.clientY - downY) > 10) moved = true;
+            if (Math.abs(e.clientX - downX) > TAP_SLOP || Math.abs(e.clientY - downY) > TAP_SLOP) moved = true;
+            if (!drag || e.pointerId !== drag.id) return;
+            const dy = e.clientY - drag.startY;
+            // Never further than one slide either side of where the drag is
+            // headed, so a long drag cannot skip a photograph.
+            pos = Math.max(drag.base - 1, Math.min(drag.base + 1, drag.startPos - dy / drag.height));
+            render();
+            drag.samples.push({ y: e.clientY, t: e.timeStamp });
+            if (drag.samples.length > 6) drag.samples.shift();
+            // Start the clip being revealed, so it is moving, not frozen, as it
+            // comes into view.
+            const peek = wrapIndex(pos > drag.base ? drag.base + 1 : drag.base - 1);
+            const peekVideo = videoByIndex.get(peek);
+            if (peekVideo && Math.abs(pos - drag.base) > 0.05) playLandingVideo(peekVideo);
         });
+
+        function endDrag(e, cancelled) {
+            if (!drag || e.pointerId !== drag.id) return;
+            const d = drag;
+            drag = null;
+            if (!moved && !cancelled) {
+                // A tap. If it interrupted a transition, finish that; the click
+                // that follows enters the site.
+                if (d.wasAnimating) goTo(d.base);
+                return;
+            }
+            // Velocity over the last ~100ms of the gesture, not the whole drag,
+            // so a slow drag ending in a flick still reads as a flick.
+            const now = e.timeStamp;
+            const recent = d.samples.filter(s => now - s.t <= 100);
+            const first = recent[0] || d.samples[0];
+            const dt = Math.max(1, now - first.t);
+            const velocity = (e.clientY - first.y) / dt;   // + is finger moving down
+            const travelled = pos - d.base;                 // + is toward the next slide
+
+            let dir = 0;
+            if (!cancelled) {
+                if (Math.abs(velocity) >= FLICK_VELOCITY) dir = velocity < 0 ? 1 : -1;
+                else if (Math.abs(travelled) >= DRAG_COMMIT) dir = Math.sign(travelled);
+            }
+            goTo(d.base + dir, { fromDrag: true });
+        }
+        slidesEl.addEventListener('pointerup', (e) => endDrag(e, false));
+        slidesEl.addEventListener('pointercancel', (e) => endDrag(e, true));
+
+        // touch-action: none already stops the browser panning the stage. This
+        // also stops iOS rubber-banding the whole page and pull-to-refresh when
+        // a gesture starts on the fixed chrome (top bar, hint) instead.
+        document.addEventListener('touchmove', (e) => {
+            if (!e.target.closest || !e.target.closest('.slide-rail')) e.preventDefault();
+        }, { passive: false });
+
+        // A tap enters; a drag that happened to end over the stage does not.
         slidesEl.addEventListener('click', () => { if (!moved) enterSite(); });
 
-        // ---------- Desktop smooth scroll / native mobile scroll ----------
-        document.documentElement.classList.toggle('native-snap', useNativeScroll);
-        let lastScroll = 0;
-        let wrapping = false;
-        let isSnapping = false;
-        let touchActive = false;
-        let nativeRecenterTimer = 0;
-        // Don't remap until the first real slide is seated — otherwise a 0-height
-        // layout pass can clamp wraps forever and freeze the main thread.
-        let loopReady = false;
+        // A real touch is also a valid media gesture on iOS. This recovers
+        // autoplay when Safari deferred it during a cold/private load.
+        window.addEventListener('touchstart', () => syncLandingVideos(), { passive: true });
 
-        // Cached by measureSlideHeight(); re-measured on resize/orientation only.
-        // Reading offsetHeight here instead would reintroduce a layout flush on
-        // every frame of the scroll loop.
-        function slideHeight() {
-            return SLIDE_H;
-        }
-
-        function scrollForIndex(i) {
-            return i * slideHeight();
-        }
-
-        // Set the moment the visitor moves the page themselves. Every seat below
-        // is a hard scrollTo back to slide one, and on a slow first load the last
-        // of them can land hundreds of milliseconds after someone has already
-        // started swiping — which silently ate their first gesture. Arrival may
-        // seat the page; it may not overrule the visitor.
-        let visitorHasScrolled = false;
-        function markVisitorScroll() { visitorHasScrolled = true; }
-        window.addEventListener('touchstart', markVisitorScroll, { passive: true, once: true });
-        window.addEventListener('wheel', markVisitorScroll, { passive: true, once: true });
-        window.addEventListener('keydown', markVisitorScroll, { passive: true, once: true });
-
-        // SLIDE_H starts at 1 and measureSlideHeight() refuses to latch anything
-        // under 200px, so until a real layout has happened it is still 1 — and
-        // seating against it would scroll to 8px and call that "slide eight".
-        // A viewport of zero is not hypothetical: a page opened in a background
-        // tab, or restored from the app switcher, parses before layout.
-        function slideHeightIsReal() {
-            return SLIDE_H > 200;
-        }
-
-        function seatAtFirstReal(force) {
-            // The synchronous seat at parse time passes force: nothing can have
-            // happened yet, and the page must start on the first real slide.
-            if (!force && visitorHasScrolled) return;
-            if (!slideHeightIsReal()) return;
-            const y = scrollForIndex(IDX_FIRST_REAL);
-            if (Math.abs(window.scrollY - y) < 1) return;
-            window.scrollTo(0, y);
-            lastScroll = y;
-        }
-
-        seatAtFirstReal(true);
-
-        function armLoop() {
-            if (loopReady) return;
-            measureSlideHeight();
-            // Arming the loop against a bogus height bakes in a bogus geometry:
-            // every index, every remap target and every video decision derives
-            // from SLIDE_H. Wait for a real one — onViewportChange() re-measures
-            // on the first true layout, and calls back here.
-            if (!slideHeightIsReal()) return;
-            seatAtFirstReal();
-            loopReady = true;
-        }
-
-        requestAnimationFrame(() => {
-            seatAtFirstReal();
-            requestAnimationFrame(armLoop);
-        });
-        // rAF never runs while the tab is in the background, and the loop is gated
-        // on loopReady — so a page opened in a background tab, or throttled on a
-        // low-power phone, would come to the foreground with the infinite loop
-        // permanently disarmed and the last slide a dead end. Arm it on a timer as
-        // well; armLoop() is idempotent, so whichever path runs first wins.
-        // It must still arm the loop in that case — it just may not re-seat over
-        // a visitor who got there first, which seatAtFirstReal() now enforces.
-        setTimeout(armLoop, 400);
-
-        document.documentElement.style.touchAction = 'pan-y';
-        document.body.style.touchAction = 'pan-y';
-        slidesEl.style.touchAction = 'pan-y';
-
-        window.addEventListener('touchstart', () => {
-            touchActive = true;
-            isSnapping = false;
-            clearTimeout(nativeRecenterTimer);
-            // A real touch is also a valid media gesture on iOS. This recovers
-            // autoplay when Safari deferred it during a cold/private load.
-            syncLandingVideos();
-        }, { passive: true });
-        window.addEventListener('touchend', () => {
-            touchActive = false;
-            scheduleNativeRecenter();
-        }, { passive: true });
-        window.addEventListener('touchcancel', () => {
-            touchActive = false;
-            scheduleNativeRecenter();
-        }, { passive: true });
-
-        // Recenter between identical runs while there is still a full viewport of
-        // runway in either direction. The visible pixels do not change.
-        function currentScroll() {
-            return window.scrollY;
-        }
-
-        // iOS momentum runs on the scrolling thread and keeps moving the page for
-        // up to a second and a half after the finger leaves. touchActive is false
-        // for all of it, so any guard built only on touchActive fires at exactly
-        // the moment a hard scrollTo does the most damage. Watching the position
-        // itself is the only reliable way to know the page has actually stopped.
-        let lastMovedAt = 0;
-        let lastSeenScroll = -1;
-        const SCROLL_STILL_MS = 140;
-        window.addEventListener('scroll', () => {
-            const y = window.scrollY;
-            if (y !== lastSeenScroll) {
-                lastSeenScroll = y;
-                lastMovedAt = performance.now();
-            }
-        }, { passive: true });
-        function scrollIsStill() {
-            // Never seen a scroll event: nothing has moved, so it is still.
-            if (!lastMovedAt) return true;
-            return (performance.now() - lastMovedAt) >= SCROLL_STILL_MS;
-        }
-
-        function scrollImmediately(y) {
-            if (tweenFrame) { cancelAnimationFrame(tweenFrame); tweenFrame = 0; }
-            window.scrollTo({ top: y, left: 0, behavior: 'auto' });
-        }
-
-        function syncMatchingLoopVideo(fromY, toY, h) {
-            const source = videoByIndex.get(Math.round(fromY / h));
-            const target = videoByIndex.get(Math.round(toY / h));
-            if (!source || !target) return;
-
-            attachLandingVideo(target);
-            if (source.readyState >= 1 && target.readyState >= 1 && Number.isFinite(source.currentTime)) {
-                try { target.currentTime = source.currentTime; } catch (_) {}
-            }
-            if (!source.paused) playLandingVideo(target);
-        }
-
-        // A remap lands on the identical slide one run away, so nothing on screen
-        // changes — but is-active moves to a different element, which replayed the
-        // caption's entrance animation. Re-point it with transitions off for the
-        // one frame the remap takes.
-        let captionInstantFrame = 0;
-        function remapCaption() {
-            document.documentElement.classList.add('caption-instant');
-            updateActiveSlide(true);
-            cancelAnimationFrame(captionInstantFrame);
-            captionInstantFrame = requestAnimationFrame(() => {
-                captionInstantFrame = requestAnimationFrame(() => {
-                    document.documentElement.classList.remove('caption-instant');
-                });
-            });
-        }
-
-        function normalizeLoop() {
-            if (!useInfiniteLoop || !loopReady || wrapping || isSnapping || touchActive) return;
-            // Never remap while the page is still coasting. scrollTo into a live
-            // iOS fling is either ignored or applied with the remaining momentum
-            // continuing from the new offset — both read as a jump.
-            if (!scrollIsStill()) return;
-            const h = slideHeight();
-            if (h < 80) return;
-            const y = currentScroll();
-            const runHeight = SLIDE_COUNT * h;
-            // These used to sit 2.5 slides outside the middle run, which is
-            // symmetric about the run but NOT about where the visitor starts:
-            // the page seats at the run's first slide, so there were 10.5 slides
-            // of runway going down and only 2.5 going up. Three backward swipes
-            // from the landing and you tripped a whole-run teleport. Pushed out
-            // so both directions get a comfortable margin, and both remaps land
-            // near the middle of the document rather than close to an edge.
-            const upperRecenterPoint = 2.5 * h;
-            const lowerRecenterPoint = (SLIDE_COUNT * 2 + 5.5) * h;
-
-            // Entering the first run: move to the same pixels one run lower.
-            if (y < upperRecenterPoint) {
-                const next = y + runHeight;
-                wrapping = true;
-                syncMatchingLoopVideo(y, next, h);
-                scrollImmediately(next);
-                lastScroll = next;
-                wrapping = false;
-                resetParallax();
-                remapCaption();
-                return;
-            }
-            // Entering the third run: move to the same pixels one run higher.
-            if (y > lowerRecenterPoint) {
-                const next = y - runHeight;
-                wrapping = true;
-                syncMatchingLoopVideo(y, next, h);
-                scrollImmediately(next);
-                lastScroll = next;
-                wrapping = false;
-                resetParallax();
-                remapCaption();
-            }
-        }
-
-        // The remap this schedules teleports the page by a whole run — eight
-        // viewports. Landing that inside a live fling is the single most visible
-        // fault on the page, and the old 180ms deadline did exactly that: it was
-        // re-armed by the scroll listener, but any main-thread stall longer than
-        // 180ms (decoding a photograph, starting a clip) let it through while
-        // momentum was still running, and touchActive is false for that whole
-        // tail. So: only ever remap when the scroll position has actually stopped
-        // moving, and re-arm rather than give up when it has not.
-        const HAS_SCROLLEND = 'onscrollend' in window;
-        function scheduleNativeRecenter(delay) {
-            if (!useNativeScroll || !useInfiniteLoop) return;
-            // Where scrollend exists it is authoritative and fires below; this
-            // timer is only a backstop for older iOS, so it can afford to be slow.
-            if (delay === undefined) delay = HAS_SCROLLEND ? 700 : 260;
-            clearTimeout(nativeRecenterTimer);
-            nativeRecenterTimer = setTimeout(function retry() {
-                if (touchActive || !scrollIsStill()) {
-                    nativeRecenterTimer = setTimeout(retry, 120);
-                    return;
-                }
-                normalizeLoop();
-                syncLandingVideos();
-            }, delay);
-        }
-
-        // Always snap to the nearby physical slide. normalizeLoop() recenters
-        // afterward, avoiding an animated trip through a whole eight-slide run.
-        function realSnapIndex(i) {
-            return Math.max(0, Math.min(slideEls.length - 1, i));
-        }
-
-        // Preserve the current slide through phone/tablet orientation changes.
-        window.addEventListener('orientationchange', () => {
-            // Capture which slide we were on *before* re-measuring, so the new
-            // height doesn't move us to a different photograph.
-            const nearestIndex = Math.round(currentScroll() / SLIDE_H);
-            setTimeout(() => {
-                measureSlideHeight();
-                const targetY = scrollForIndex(realSnapIndex(nearestIndex));
-                scrollImmediately(targetY);
-                lastScroll = targetY;
-                resetParallax();
-                syncLandingVideos();
-                updateActiveSlide();
-            }, 220);
-        }, { passive: true });
-
-        // ---------- Parallax ----------
-        // Writes only. Slide i's offset from the viewport top is (i - scroll/H)
-        // viewports, so nothing here needs to ask the layout engine anything.
-        const PARALLAX_AMOUNT = isTouch ? -3.2 : -5.5;
-        const lastShift = new Array(slideEls.length).fill(null);
-        let pFirst = 0, pLast = -1;
-
-        function setMediaShift(i, shift) {
-            if (lastShift[i] === shift) return;
-            lastShift[i] = shift;
-            const media = mediaEls[i];
-            if (media) media.style.transform = 'translate3d(0,' + shift + '%,0)';
-        }
-
-        function resetParallax() {
-            for (let i = 0; i < slideEls.length; i++) setMediaShift(i, 0);
-            pFirst = 0;
-            pLast = -1;
-        }
-
-        function updateParallax() {
-            if (useNativeScroll) return;
-            if (wrapping) {
-                resetParallax();
-                return;
-            }
-            const base = currentScroll() / SLIDE_H;
-            // Only the slide under the viewport and its immediate neighbours can
-            // be visible, so at most four elements are ever touched per frame.
-            const first = Math.max(0, Math.floor(base) - 1);
-            const last = Math.min(slideEls.length - 1, Math.floor(base) + 2);
-            for (let i = pFirst; i <= pLast; i++) {
-                if (i < first || i > last) setMediaShift(i, 0);
-            }
-            for (let i = first; i <= last; i++) {
-                const progress = Math.max(-1, Math.min(1, i - base));
-                setMediaShift(i, +(progress * PARALLAX_AMOUNT).toFixed(2));
-            }
-            pFirst = first;
-            pLast = last;
-        }
-
-        // ---------- Active slide ----------
-        // Drives the caption reveal and the progress rail. Only fires on change,
-        // so it costs two class writes per slide rather than anything per frame.
-        let activeIndex = -1;
-        const railTicks = [];
-
-        function displayIndexOf(physicalIndex) {
-            return ((physicalIndex % SLIDE_COUNT) + SLIDE_COUNT) % SLIDE_COUNT;
-        }
-
-        function updateActiveSlide(force) {
-            const i = Math.max(0, Math.min(slideEls.length - 1, Math.round(currentScroll() / SLIDE_H)));
-            if (i === activeIndex && !force) return;
-            if (slideEls[activeIndex]) slideEls[activeIndex].classList.remove('is-active');
-            activeIndex = i;
-            slideEls[i].classList.add('is-active');
-            const display = displayIndexOf(i);
-            railTicks.forEach((tick, t) => {
-                const on = t === display;
-                tick.classList.toggle('is-active', on);
-                tick.setAttribute('aria-current', on ? 'true' : 'false');
-            });
-        }
-
-        function raf() {
-            // The mode can flip under us (a window narrowed past the breakpoint,
-            // a phone rotated). Stand down rather than keep a frame loop running
-            // against a path that is now driven by events.
-            if (useNativeScroll) { stepperLoopRunning = false; return; }
-            normalizeLoop();
-            updateParallax();
-            updateActiveSlide();
-            // Level-triggered on purpose. Driving playback purely from scroll
-            // events leaves a clip paused for good whenever a transition is
-            // interrupted. The range check inside early-outs in O(1).
-            syncLandingVideos();
-            requestAnimationFrame(raf);
-        }
-        // The stepper path runs its own frame loop; the touch path stays entirely
-        // event-driven so Safari keeps scrolling on the compositor.
-        //
-        // The event-driven half is attached unconditionally. Everything it calls
-        // is idempotent and derives its answer from the scroll position, so on the
-        // stepper path it simply agrees with the frame loop — and attaching it
-        // once, up front, is what lets the mode change later without having to
-        // wire up listeners on a page that is already running.
-        let nativeScrollFrame = 0;
-        window.addEventListener('scroll', () => {
-            if (nativeScrollFrame) return;
-            nativeScrollFrame = requestAnimationFrame(() => {
-                nativeScrollFrame = 0;
-                syncLandingVideos();
-                updateActiveSlide();
-                scheduleNativeRecenter();
-            });
-        }, { passive: true });
-
-        if ('onscrollend' in window) {
-            window.addEventListener('scrollend', () => {
-                clearTimeout(nativeRecenterTimer);
-                if (!touchActive && scrollIsStill()) normalizeLoop();
-                syncLandingVideos();
-                updateActiveSlide();
-            }, { passive: true });
-        }
-        updateActiveSlide();
-
-        let stepperLoopRunning = false;
-        function startStepperLoop() {
-            if (stepperLoopRunning || useNativeScroll) return;
-            stepperLoopRunning = true;
-            requestAnimationFrame(raf);
-            updateParallax();
-            updateActiveSlide();
-        }
-
-        // Put the page on the path the CURRENT viewport calls for. Safe to call
-        // repeatedly; it only acts on an actual change.
-        function applyScrollMode() {
-            const next = reduceMotion || isTouch || isMobileLayout;
-            if (next === useNativeScroll) return;
-            useNativeScroll = next;
-            document.documentElement.classList.toggle('native-snap', useNativeScroll);
-            if (useNativeScroll) {
-                // Leaving the stepper: raf() stops itself on the next frame, and
-                // the parallax offsets it wrote must be cleared or every slide
-                // keeps a stale transform.
-                resetParallax();
-            } else {
-                startStepperLoop();
-            }
-            updateActiveSlide(true);
-        }
-
-        startStepperLoop();
-
-        // ---------- Direct navigation ----------
-        // Scrolling eight viewports to reach a photograph you can already see on
-        // the rail is the slow path; these give the keyboard and the rail a way
-        // to jump straight there.
-        // Symmetric ease: the slide leaves and arrives at rest, which reads as one
-        // deliberate move rather than a throw that decays.
-        const easeInOutCubic = (t) => t < 0.5
-            ? 4 * t * t * t
-            : 1 - Math.pow(-2 * t + 2, 3) / 2;
-
-        // How long one section transition runs. The wheel arbitration below reads
-        // animatingUntil to know when a gesture is still in flight.
-        const SECTION_DURATION = 620;
-        let animatingUntil = 0;
-        let targetSlideIndex = -1;
-        let transitionToken = 0;
-        let tweenFrame = 0;
-
-        // Straight rAF tween over window.scrollTo, lifted from the Dirty Aesthetic
-        // landing page. Nothing sits between the gesture and the page moving.
-        function tweenTo(y, onDone) {
-            if (tweenFrame) cancelAnimationFrame(tweenFrame);
-            const from = window.scrollY;
-            const distance = y - from;
-            if (!distance) {
-                if (onDone) onDone();
-                return;
-            }
-            const start = performance.now();
-            const step = (now) => {
-                const t = Math.min(1, (now - start) / SECTION_DURATION);
-                window.scrollTo(0, Math.round(from + distance * easeInOutCubic(t)));
-                if (t < 1) {
-                    tweenFrame = requestAnimationFrame(step);
-                } else {
-                    tweenFrame = 0;
-                    if (onDone) onDone();
-                }
-            };
-            tweenFrame = requestAnimationFrame(step);
-        }
-
-        function goToSlide(physicalIndex, opts = {}) {
-            const target = realSnapIndex(physicalIndex);
-            // Never arm the deadline for a move that is not happening — at a clamp
-            // that would block the wheel for no reason.
-            if (target === targetSlideIndex && performance.now() < animatingUntil) return;
-            const y = target * SLIDE_H;
-            const durationMs = (opts.duration ?? SECTION_DURATION / 1000) * 1000;
-            targetSlideIndex = target;
-            animatingUntil = performance.now() + durationMs;
-            isSnapping = true;
-            const token = ++transitionToken;
-
-            let settled = false;
-            const settle = () => {
-                // A chained gesture retargets mid-flight. If the superseded
-                // animation still reports completion, it must not clear the state
-                // that now belongs to the newer one.
-                if (settled || token !== transitionToken) return;
-                settled = true;
-                isSnapping = false;
-                animatingUntil = 0;
-                normalizeLoop();
-                syncLandingVideos();
-                // normalizeLoop() may have remapped the scroll a whole run; the next
-                // gesture re-derives its index from scroll, so drop the stale one.
-                targetSlideIndex = -1;
-            };
-
-            if (reduceMotion) {
-                window.scrollTo(0, y);
-                settle();
-            } else {
-                tweenTo(y, settle);
-                // The tween runs on rAF, which stops dead in a background tab. If
-                // that happens mid-transition the animation never finishes, so
-                // isSnapping stays set, the loop stops remapping and the page is
-                // stuck on a half-scrolled slide. Land it on a timer instead —
-                // settle() is idempotent, so whichever finishes first wins.
-                setTimeout(() => {
-                    if (settled || token !== transitionToken) return;
-                    if (tweenFrame) { cancelAnimationFrame(tweenFrame); tweenFrame = 0; }
-                    if (Math.round(window.scrollY) !== Math.round(y)) window.scrollTo(0, y);
-                    settle();
-                }, durationMs + 150);
-            }
-            lastScroll = y;
-        }
-
-        // Jump to a display index (0..SLIDE_COUNT-1) via whichever physical copy
-        // is closest, so the loop never animates through a whole run.
-        function goToDisplayIndex(display) {
-            const current = Math.round(currentScroll() / SLIDE_H);
-            const currentDisplay = displayIndexOf(current);
-            let delta = display - currentDisplay;
-            if (useInfiniteLoop) {
-                if (delta > SLIDE_COUNT / 2) delta -= SLIDE_COUNT;
-                else if (delta < -SLIDE_COUNT / 2) delta += SLIDE_COUNT;
-            }
-            goToSlide(current + delta);
-        }
-
+        // ---------- Keyboard ----------
         window.addEventListener('keydown', (e) => {
             if (navigating || e.metaKey || e.ctrlKey || e.altKey) return;
             const tag = (e.target && e.target.tagName) || '';
             const onControl = tag === 'A' || tag === 'BUTTON';
 
-            let step = 0;
-            if (e.key === 'ArrowDown' || e.key === 'PageDown') step = 1;
-            else if (e.key === 'ArrowUp' || e.key === 'PageUp') step = -1;
-            else if (e.key === ' ' && !onControl) step = e.shiftKey ? -1 : 1;
+            let dir = 0;
+            if (e.key === 'ArrowDown' || e.key === 'PageDown') dir = 1;
+            else if (e.key === 'ArrowUp' || e.key === 'PageUp') dir = -1;
+            else if (e.key === ' ' && !onControl) dir = e.shiftKey ? -1 : 1;
             else if (e.key === 'Enter' && !onControl) { enterSite(); return; }
-            else if (e.key === 'Home') {
-                e.preventDefault();
-                goToSlide(IDX_FIRST_REAL);
-                return;
-            } else return;
+            else if (e.key === 'Home') { e.preventDefault(); goToIndex(0); return; }
+            else if (e.key === 'End') { e.preventDefault(); goToIndex(SLIDE_COUNT - 1); return; }
+            else return;
 
             e.preventDefault();
-            clearTimeout(nativeRecenterTimer);
-            // Step from the slide already being travelled to, not from the
-            // mid-flight scroll position, so holding an arrow key advances one
-            // slide per press instead of stalling against the running transition.
-            const from = (targetSlideIndex >= 0 && performance.now() < animatingUntil)
-                ? targetSlideIndex
-                : Math.round(currentScroll() / SLIDE_H);
-            goToSlide(from + step);
+            step(dir);
         });
 
         // ---------- Progress rail ----------
@@ -1431,43 +1129,25 @@
                 tick.className = 'rail-tick';
                 tick.dataset.index = String(i);
                 tick.setAttribute('aria-label', (i + 1) + '. ' + item.title);
-                tick.addEventListener('click', () => goToDisplayIndex(i));
+                tick.addEventListener('click', () => goToIndex(i));
                 rail.appendChild(tick);
                 railTicks.push(tick);
             });
-            // The scroll loop may already have settled activeIndex before the
-            // ticks existed, so force the first paint rather than diffing.
-            updateActiveSlide(true);
         })();
 
         // ---------- Section-per-gesture wheel navigation ----------
         //
-        // One scroll gesture moves exactly one slide. This replaces the previous
-        // behaviour, where Lenis scrolled freely and a debounced magnetic snap
-        // pulled to whatever slide the fling happened to end near — so a single
-        // trackpad throw could cross three or four photographs.
+        // One scroll gesture moves exactly one slide. A trackpad throw fires
+        // wheel events for over a second, well past the 620ms transition, so
+        // the hard part is telling a deliberate second gesture apart from the
+        // momentum tail of the first. The rule is a plain deadline — input is
+        // dropped while a transition runs, and accepted immediately afterwards.
+        // Nothing can extend the deadline, so unlike a scheme that waits for
+        // momentum to decay before re-arming, it cannot deadlock against a
+        // mouse wheel that arrives at a constant rate.
         //
-        // CSS scroll-snap cannot do this either. Under `mandatory` snap a single
-        // wheel notch moves ~100px of a full-viewport slide, never crosses the
-        // halfway point, and the browser snaps straight back, so the page appears
-        // not to move at all. Snap handles a trackpad throw well and a mouse wheel
-        // badly, which is why the transition is animated here instead.
-        //
-        // The hard part is telling a deliberate second gesture apart from the
-        // momentum tail of the first: a fling keeps firing wheel events for over a
-        // second, well past the 620ms transition, and that tail used to be waiting
-        // to steal another step the instant the animation ended. The rule is a
-        // plain deadline — input is dropped while a transition runs, and accepted
-        // immediately afterwards. Nothing can extend the deadline, so unlike a
-        // scheme that waits for momentum to decay before re-arming, it cannot
-        // deadlock against a mouse wheel that arrives at a constant rate.
-        //
-        // Gated on the layout, not on whether a scroll library happened to load.
-        // Touch keeps CSS scroll-snap; a pointer device gets the stepper.
-        //
-        // Attached unconditionally, gated live inside handleWheel. It used to be
-        // wrapped in `if (!useNativeScroll)`, which meant a viewport misreported
-        // at parse never got a wheel listener at all and could never recover.
+        // Carried over from the scroll-based page unchanged apart from what it
+        // drives; the reasoning in each comment still holds.
         {
             const WHEEL_THRESHOLD = 40;     // accumulated delta before advancing
             const GESTURE_GAP = 90;         // ms of quiet that marks a new gesture
@@ -1476,9 +1156,7 @@
             // Momentum is rejected by the *shape* of the stream, not by absolute
             // magnitude. An absolute floor here ("ignore anything under 5px")
             // silently bricked the page on any device whose every event is 1-4px
-            // — Magic Mouse, precision trackpads, and slow trackpad swipes. Since
-            // the handler preventDefaults, rejecting every event meant no
-            // scrolling at all rather than merely a missed step.
+            // — Magic Mouse, precision trackpads, and slow trackpad swipes.
             const TAIL_RATIO = 0.06;        // ignore only what is tiny NEXT TO this gesture's peak
             const REARM_MS = 220;           // earliest a fresh push may re-advance
             const RISE_RUN = 3;             // consecutive rising events that mark a new push
@@ -1492,27 +1170,17 @@
             let lastMagnitude = 0;
             let risingRun = 0;
 
-            function currentSlideIndex() {
-                return realSnapIndex(Math.round(currentScroll() / SLIDE_H));
-            }
-
             function handleWheel(event) {
-                // Live check: on the touch/snap path the browser owns the wheel.
-                if (useNativeScroll) return;
-                if (navigating || reduceMotion || event.ctrlKey || !event.deltaY) return;
-
-                // Fail open, never closed. Every step is computed from SLIDE_H, so
-                // if that is ever wrong the page would swallow the wheel and move
-                // nothing — dead scrolling, with only the rail left working. Rather
-                // than preventDefault into a broken stepper, hand the gesture back
-                // to the browser and let the page scroll normally.
-                if (!(SLIDE_H > 200) || slideEls.length < 2) return;
-
+                // The page cannot scroll, so there is nothing to hand the wheel
+                // back to; always take it. Pinch-zoom arrives as ctrlKey wheel
+                // and is left to the browser.
+                if (event.ctrlKey) return;
                 event.preventDefault();
+                if (navigating || veilIsUp() || drag || !event.deltaY) return;
 
                 // deltaMode 1 is lines, 2 is pages — normalise both to pixels.
                 const multiplier = event.deltaMode === 1 ? 16
-                    : event.deltaMode === 2 ? SLIDE_H
+                    : event.deltaMode === 2 ? (window.innerHeight || 800)
                     : 1;
                 const delta = event.deltaY * multiplier;
                 // The event's own timestamp, not whenever the handler happened to run.
@@ -1520,18 +1188,11 @@
                 const magnitude = Math.abs(delta);
                 const gap = now - lastWheelTime;
 
-                // Re-measure once per gesture, not per event. Cheap at this rate,
-                // and it self-heals a stale height after any viewport change that
-                // never fired a resize — an iOS URL bar collapsing, a zoom, a
-                // devtools pane opening.
-                if (gap > GESTURE_GAP) measureSlideHeight();
-
                 // A momentum tail only ever decays; a new push from the finger has
                 // a rising edge. Counting consecutive rises detects fresh intent
                 // regardless of how large a given device's deltas are. A uniform
                 // mouse wheel never rises, so this can never be the *only* way to
-                // advance — that case is served by CONTINUOUS_ADVANCE below, which
-                // is what keeps the whole scheme from deadlocking.
+                // advance — that case is served by CONTINUOUS_ADVANCE below.
                 if (gap > GESTURE_GAP) {
                     risingRun = 0;
                     lastMagnitude = 0;
@@ -1543,9 +1204,8 @@
 
                 // Mid-transition. Momentum arrives as an unbroken stream and is
                 // dropped, so a fling cannot buy itself extra slides. A distinct new
-                // gesture — a pause in front of it, or a clear rising edge — retargets
-                // one further along, so a deliberate second swipe during the animation
-                // chains smoothly instead of being thrown away.
+                // gesture — a pause in front of it, or a clear rising edge — chains
+                // one further along instead of being thrown away.
                 if (now < animatingUntil) {
                     lastWheelTime = now;
                     wheelAccum = 0;
@@ -1554,8 +1214,7 @@
                         sawGapSinceAdvance = false;
                         lastAdvanceAt = now;
                         risingRun = 0;
-                        const from = targetSlideIndex >= 0 ? targetSlideIndex : currentSlideIndex();
-                        goToSlide(from + Math.sign(delta));
+                        step(Math.sign(delta));
                     }
                     return;
                 }
@@ -1583,9 +1242,7 @@
                 // it is held off until either a genuine pause or CONTINUOUS_ADVANCE.
                 // Past that window sustained input still steps — a spun wheel keeps
                 // arriving near its own peak — while a decaying tail, by then a small
-                // fraction of the peak it started from, does not. Judging magnitude
-                // against the gesture's own peak separates the two without ever
-                // locking the wheel out.
+                // fraction of the peak it started from, does not.
                 if (!sawGapSinceAdvance) {
                     const since = now - lastAdvanceAt;
                     const sustained = since >= CONTINUOUS_ADVANCE
@@ -1601,21 +1258,21 @@
                 sawGapSinceAdvance = false;
                 lastAdvanceAt = now;
                 risingRun = 0;
-                goToSlide(currentSlideIndex() + direction);
+                step(direction);
             }
 
             window.addEventListener('wheel', handleWheel, { passive: false });
         }
 
         // ---------- Video lifecycle ----------
-        // Load upcoming clips shortly before they are needed, and only decode the
-        // clip that is actually on screen. This keeps scrolling smooth on phones
-        // and avoids burning CPU/GPU on hidden duplicate slides.
-        const landingVideos = Array.from(document.querySelectorAll('.slide-media video'));
+        // Exactly one clip plays: the active slide's. The previous engine had
+        // three copies of every clip and paused whichever one a loop remap left
+        // behind, which is where most of the black and frozen frames came from.
+        const landingVideos = Array.from(videoByIndex.values());
 
         function attachLandingVideo(video) {
             const src = video.dataset.src;
-            if (!src || video.src) return;
+            if (!src || video.getAttribute('src')) return;
             video.src = src;
             video.removeAttribute('data-src');
             video.preload = 'metadata';
@@ -1624,8 +1281,7 @@
 
         function showLandingVideoStill(video) {
             attachLandingVideo(video);
-            // syncLandingVideos() now runs every frame, so this must be idempotent
-            // — re-seeking an already-parked clip would thrash the decoder.
+            // Idempotent: re-seeking an already-parked clip would thrash the decoder.
             if (video.dataset.parked === '1') return;
             video.dataset.parked = '1';
             video.pause();
@@ -1645,71 +1301,58 @@
                 return;
             }
             // play() on an already-playing element still allocates a promise and
-            // churns the media pipeline. This used to run once per video per
-            // frame for the whole scroll.
+            // churns the media pipeline.
             if (!video.paused) return;
             const playPromise = video.play();
             if (playPromise && playPromise.catch) playPromise.catch(() => {});
         }
 
-        // Derives the desired play state from scroll position alone and reconciles
-        // every clip against it. Deliberately stateless: the previous version
-        // remembered the last visible range and skipped the pass when it hadn't
-        // changed, which meant any clip paused by something else — an interrupted
-        // scrollTo, a tab switch — stayed paused until the range moved again.
-        //
-        // Cheap enough to run every frame: no getBoundingClientRect, and both
-        // play() and pause() are guarded on the element's current state, so a
-        // steady-state frame is nine boolean reads and nothing else.
+        // Which clips may run right now: the active one always, plus — while a
+        // transition is still on screen — the one it is leaving, so the outgoing
+        // slide does not freeze mid-move. Stateless and idempotent, so it is
+        // safe to call from anywhere.
         function syncLandingVideos() {
             if (document.hidden || navigating) {
                 landingVideos.forEach(video => { if (!video.paused) video.pause(); });
                 return;
             }
-            const base = currentScroll() / SLIDE_H;
-            const first = Math.max(0, Math.floor(base));
-            const last = Math.min(slideEls.length - 1, Math.ceil(base + 0.88) - 1);
-
+            const keep = new Set([activeIndex]);
+            if (isAnimating() || drag) {
+                for (let i = 0; i < SLIDE_COUNT; i++) {
+                    if (Math.abs(offsetOf(i)) < 1) keep.add(i);
+                }
+            }
             videoByIndex.forEach((video, i) => {
-                if (i >= first && i <= last) playLandingVideo(video);
+                if (keep.has(i)) playLandingVideo(video);
                 else if (!video.paused) video.pause();
             });
         }
 
-        if ('IntersectionObserver' in window) {
-            const landingPreloadObserver = new IntersectionObserver((entries) => {
-                entries.forEach(entry => {
-                    if (entry.isIntersecting) attachLandingVideo(entry.target);
-                });
-            // 150% reached a slide and a half in every direction, which from the
-            // seat pulled the 1.7MB Saskatchewan clip out of the hidden run ABOVE
-            // the visitor while the opening clip was still downloading. 75% still
-            // attaches the next clip well before it can be scrolled to — a slide
-            // is one viewport, so this is most of a slide's warning — without
-            // reaching back past the one behind.
-            }, { root: null, rootMargin: '75% 0px', threshold: 0 });
-            const landingPlaybackObserver = new IntersectionObserver(syncLandingVideos, {
-                root: null,
-                threshold: [0, 0.12],
+        // Get the slides either side ready before anyone can reach them: attach
+        // their clips (metadata only, so a first frame is ready) and lift lazy
+        // loading on their photographs. Called whenever the active slide changes.
+        // Held until the page has loaded or the visitor moves: at arrival the
+        // previous slide is the last photograph in the list, and fetching it
+        // eagerly would bid against the opening clip for the connection.
+        let primeReady = false;
+        function primeNeighbours(index) {
+            if (!primeReady) return;
+            [index - 1, index + 1].forEach((n) => {
+                const i = wrapIndex(n);
+                const slide = slideEls[i];
+                const video = videoByIndex.get(i);
+                if (video) attachLandingVideo(video);
+                slide.querySelectorAll('img[loading="lazy"]').forEach((img) => { img.loading = 'eager'; });
             });
-            landingVideos.forEach(video => {
-                landingPreloadObserver.observe(video);
-                landingPlaybackObserver.observe(video);
-            });
-        } else {
-            landingVideos.forEach(attachLandingVideo);
-            window.addEventListener('scroll', syncLandingVideos, { passive: true });
         }
 
         document.addEventListener('visibilitychange', syncLandingVideos);
-        window.addEventListener('pageshow', syncLandingVideos);
 
-        // Re-point every clip at the encode that matches the current layout.
-        // Only the media is swapped, never the scroll mode — rebuilding the loop
-        // mid-session would undo the seating and the Safari-specific handling.
+        // Re-point every clip at the encode that matches the current layout,
+        // e.g. when a phone rotates across the breakpoint.
         function swapVideoVariants() {
             slideEls.forEach((slide, i) => {
-                const item = LANDING_SLIDES[Number(slide.dataset.slideIndex)];
+                const item = LANDING_SLIDES[i];
                 if (!item || item.type !== 'video') return;
                 const video = videoByIndex.get(i);
                 if (!video) return;
@@ -1722,7 +1365,7 @@
                 if (posterImg) posterImg.src = next.poster;
                 video.poster = next.poster;
 
-                if (!video.src) {
+                if (!video.getAttribute('src')) {
                     // Never attached — just retarget the lazy source.
                     video.dataset.src = next.src;
                     return;
@@ -1740,37 +1383,31 @@
                 }, { once: true });
                 try { video.load(); } catch (_) {}
             });
-            // The rAF loop reconciles playback on desktop, but the native-scroll
-            // path is event-driven — without this a swap with no scroll after it
-            // would leave the on-screen clip parked.
             syncLandingVideos();
         }
 
         const onLayoutBreakpointChange = (e) => {
             isMobileLayout = e.matches;
-            // Media first, then the scroll path. This used to swap only the media
-            // and leave the page on whichever path it happened to pick at parse.
             swapVideoVariants();
-            applyScrollMode();
+            rerender();   // parallax turns on or off at this breakpoint
         };
         if (mobileLayoutMQ.addEventListener) mobileLayoutMQ.addEventListener('change', onLayoutBreakpointChange);
         else if (mobileLayoutMQ.addListener) mobileLayoutMQ.addListener(onLayoutBreakpointChange);
 
-        // The breakpoint can also be wrong on arrival: some browsers finish
+        // The breakpoint can be wrong on arrival: some browsers finish
         // establishing the viewport after this script parses, so matchMedia can
         // report the pre-layout width. Reconcile once the first frame is real.
+        // Nothing else here depends on a measurement, so this is the only
+        // first-layout fix the page needs.
         requestAnimationFrame(() => {
-            if (mobileLayoutMQ.matches === isMobileLayout) {
-                // The breakpoint agrees, but the scroll path may still be wrong:
-                // isTouch is also part of the decision, and a zero-width parse
-                // makes the media query itself report "mobile" for a desktop.
-                applyScrollMode();
-                return;
+            if (mobileLayoutMQ.matches !== isMobileLayout) {
+                onLayoutBreakpointChange(mobileLayoutMQ);
             }
-            isMobileLayout = mobileLayoutMQ.matches;
-            swapVideoVariants();
-            applyScrollMode();
         });
+
+        // ---------- Start ----------
+        setActive(0);
+        render();
 
         // Arrive under the branded veil, then fade it once the opening clip
         // has a real frame — no stacked long waits (those felt "extra long").
@@ -1799,13 +1436,12 @@
                 setTimeout(reveal, wait);
             }
 
-            const firstVideo = slideEls[IDX_FIRST_REAL]?.querySelector('video');
+            const firstVideo = videoByIndex.get(0);
             if (firstVideo) {
                 const ready = () => {
                     playLandingVideo(firstVideo);
                     tryReveal();
                 };
-                try { firstVideo.load(); } catch (_) {}
                 if (firstVideo.readyState >= 2) ready();
                 else {
                     firstVideo.addEventListener('loadeddata', ready, { once: true });
@@ -1813,7 +1449,7 @@
                     firstVideo.addEventListener('error', ready, { once: true });
                 }
             } else {
-                const firstImg = document.querySelector('.slide-media img');
+                const firstImg = slideEls[0].querySelector('img');
                 if (firstImg && firstImg.complete) tryReveal();
                 else if (firstImg) {
                     firstImg.addEventListener('load', tryReveal, { once: true });
@@ -1825,24 +1461,23 @@
 
         // iOS/Android back often restores this page from bfcache with the enter
         // veil still up and navigating=true — that froze the loader forever.
+        // The stage itself needs nothing: it is exactly where it was left.
         window.addEventListener('pageshow', (e) => {
-            // First visit: let arriveFromVeil own the reveal.
-            // Back/forward restore: force the page awake again.
             if (!e.persisted && !navigating) return;
-
             navigating = false;
-            isSnapping = false;
-            touchActive = false;
+            drag = null;
+            stopTween();
+            pos = Math.round(pos);
+            rerender();
             revealLanding(true);
-            measureSlideHeight();
-            scrollImmediately(scrollForIndex(IDX_FIRST_REAL));
-            lastScroll = scrollForIndex(IDX_FIRST_REAL);
         });
 
         // Warm the mosaic, but only once this page has everything it needs. As a
         // <link rel=prefetch> in the head it was measurably starting BEFORE the
         // hero clip and taking connection away from it.
         window.addEventListener('load', () => {
+            primeReady = true;
+            primeNeighbours(activeIndex);
             const warm = () => {
                 const l = document.createElement('link');
                 l.rel = 'prefetch';

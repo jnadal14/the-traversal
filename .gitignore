@@ -23,3 +23,7 @@ _masters/
 # Python
 __pycache__/
 *.pyc
+
+# Local secrets
+.env
+.env.*

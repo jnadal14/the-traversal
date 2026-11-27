@@ -12,8 +12,8 @@ shot mostly on 35mm.
 Two pages, no build step, no framework.
 
 - **`index.html`** — the landing sequence. Full-bleed photographs and silent
-  loops in an infinite scroll; one gesture moves one slide. Click anywhere to
-  enter.
+  loops in an endless loop; one swipe, scroll or key press moves one slide.
+  Click or tap anywhere to enter.
 - **`mosaic.html`** — the gallery. A masonry of everything, with a lightbox for
   photographs and fullscreen playback for films.
 - **`gallery-manifest.js`** — the running order of the mosaic. This is the only
@@ -30,12 +30,14 @@ Google Fonts. Deployed from `main` to GitHub Pages.
 ├── gallery-manifest.js     gallery running order — edit this
 ├── assets/                 everything the site serves
 │   ├── photos/             web-sized photographs (long edge 2200px)
+│   │   └── sized/          800w and 1200w copies for the gallery tiles
 │   ├── video/              web-sized loops (long edge 1920px)
 │   │   └── mobile/         portrait crops, landing page only
 │   ├── posters/            first frame of each loop
-│   └── site/               favicon, about portrait
+│   └── site/               favicon, about portrait, link-preview image
 ├── scripts/
-│   ├── optimize-photos.py  _masters/photos → assets/photos
+│   ├── optimize-photos.py  _masters/photos → assets/photos (+ sized copies)
+│   ├── make-og-image.py    assets/site/og-image.jpg, the link-preview card
 │   ├── encode-video.sh     _masters/video  → assets/video + posters
 │   └── curate-order.py     re-sequences the mosaic for visual variety
 └── _masters/               originals — git-ignored, never published
@@ -58,7 +60,8 @@ what keeps the published site small enough for Pages to build quickly.
    ```
 
    Both skip anything already built; pass `--force` to redo. Photographs come out
-   at 2200px on the long edge as progressive JPEG. Films come out at 1920px on
+   at 2200px on the long edge as progressive JPEG, plus 800px- and 1200px-wide
+   copies in `assets/photos/sized/` that the gallery tiles load instead. Films come out at 1920px on
    the long edge with a keyframe every second, and a poster taken from their own
    first frame. Orientation is preserved, so a vertical clip stays vertical.
 
@@ -69,7 +72,10 @@ what keeps the published site small enough for Pages to build quickly.
    video('assets/video/garibaldi.mp4', 1080, 1920),
    ```
 
-   The two numbers are the file's real pixel dimensions. They hold the tile's
+   The two numbers are the file's real pixel dimensions. Add the tint and a
+   one-line description of the photograph as alt text, e.g.
+   `image('assets/photos/portra-041.jpg', 2200, 1470, '#5d563c', 'A trail above Garibaldi Lake')`.
+   The alt text is what screen readers say and what image search indexes. They hold the tile's
    shape before the media loads so the masonry doesn't jump while someone is
    reading it. Check them with:
 
@@ -77,7 +83,9 @@ what keeps the published site small enough for Pages to build quickly.
    sips -g pixelWidth -g pixelHeight assets/photos/portra-041.jpg
    ```
 
-4. Bump `ASSET_VERSION` at the top of `gallery-manifest.js` so browsers refetch.
+4. Bump `ASSET_VERSION` at the top of `gallery-manifest.js` if you replaced an
+   existing file, so browsers refetch, and the `?v=` on the manifest's own
+   `<script>` tag in `mosaic.html`.
 
 5. Optionally re-sequence the gallery:
 
@@ -123,6 +131,18 @@ A `clip` needs four files, all produced by `encode-video.sh`:
 `object-fit: cover` otherwise reduces a 16:9 frame to a narrow strip and upscales
 it, which costs more visible quality than the codec does. To add a new landing
 film, add its slug to `MOBILE_CROPS` in the script so the portrait crop is built.
+
+## The work page
+
+`mosaic.html#work` is a second panel over the mosaic, headed by the names of the
+collaborators. Each film is a block of six columns with the film as a large tile
+(a silent loop that swaps to the YouTube player on click) and the credits set as
+a tile of their own. A film with cuts gets its stills packed around it; a
+single-take film (`.work-single`) gets one uninterrupted frame instead, since
+stills from one shot would imply an edit that isn't there. The markup is in `mosaic.html`; each tile is placed with
+`grid-area`. Stills, loops and posters live in `assets/work/`, cut from the
+films kept in `_masters/work/`. Landscape stills are 1280×720, portrait crops
+960×1080 (the shape of a 2×4 block), loops 1280px wide with no audio.
 
 ## Running it locally
 
