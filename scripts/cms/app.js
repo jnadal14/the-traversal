@@ -94,12 +94,28 @@
             else if (s.crops) back.slides[id].crops = { ...back.slides[id].crops, ...s.crops };
         }
         const before = JSON.stringify(slides());
+        const was = page === 'mosaic' && columns();
         S = back;
         textFor = null;
         if (selected && !shown().includes(selected)) selected = null;
         touched();
         if (page === 'landing' && JSON.stringify(slides()) !== before) reload();
         else if (frame) shown().forEach(k => frame.text(k, page === 'mosaic' ? S.items[k] : S.slides[k]));
+        // Bring the piece that changed into view: undoing something off screen
+        // looks like nothing happened.
+        const piece = was && movedPiece(was, columns());
+        if (piece && shown().includes(piece)) {
+            selected = piece;
+            renderPanel();
+            if (frame) frame.select(piece, true);
+        }
+    }
+
+    /** The one piece that, set aside, makes two arrangements the same. */
+    function movedPiece(a, b) {
+        if (JSON.stringify(a) === JSON.stringify(b) || a.length !== b.length) return null;
+        const without = (cols, p) => JSON.stringify(cols.map(c => c.filter(q => q !== p)));
+        return [...new Set([...a.flat(), ...b.flat()])].find(p => without(a, p) === without(b, p));
     }
 
     /** The first change to a view that follows Desktop gives it its own copy. */
@@ -147,6 +163,7 @@
             setLayout(page === 'mosaic' ? columns().map(c => c.filter(p => p !== id)) : slides().filter(s => s.id !== id));
             selected = page === 'landing' ? next : null;
         });
+        toast('Removed, not deleted: it waits on the left. Undo puts it back.');
         if (page === 'landing') reload();
     }
 
@@ -164,6 +181,7 @@
             } else if (selected) api.show(selected, true);
         },
         thumb,
+        scale: () => scale,
         shape: (id) => { const i = itemOf(id); return [i.w, i.h]; },
         focus(id, focus, done) { if (done) setFocus(id, focus); else moveCrop(focus); },
         select(path) { selected = path; textFor = null; renderPanel(); },
@@ -175,7 +193,9 @@
     };
     let keepScroll = 0;
     async function reload() {
-        keepScroll = frame && frame.page === 'mosaic' && page === 'mosaic' ? frame.scroll() : 0;
+        // With no page up yet, one reload has overtaken another: keep its place.
+        if (page !== 'mosaic') keepScroll = 0;
+        else if (frame && frame.page === 'mosaic') keepScroll = frame.scroll();
         frame = null;
         fit();
         try { await flush(); } catch (err) { report(err); }
@@ -246,6 +266,10 @@
         $('trayTitle').textContent = page === 'mosaic' ? 'Not in this mosaic' : 'Not on this landing page';
         $('trayHelp').textContent = !spare.length ? 'Everything is in use. Drop photographs or films anywhere on this window to add more.'
             : page === 'mosaic' ? 'Drag one onto the page.' : 'Press Add to place one after the current slide.';
+        // Rebuilt only when it would differ: remaking the pictures makes them blink.
+        const now = JSON.stringify([page, view, spare, [...fresh]]);
+        if ($('tray').dataset.now === now) return;
+        $('tray').dataset.now = now;
         $('tray').classList.toggle('by-button', page === 'landing');
         $('tray').replaceChildren(...spare.map(p => {
             const name = slugOf(p);
@@ -260,7 +284,7 @@
     }
     /** The pointer stays captured out here; the page is told where it is. */
     function trayDrag(e, item, path) {
-        if (e.button || e.target.closest('button') || !frame || $('live').checked) return;
+        if (e.button || e.ctrlKey || e.target.closest('button') || !frame || $('live').checked) return;
         e.preventDefault();
         if (!frame.knows(path)) return toast('One moment, the page is still loading that one.');
         const at = (ev) => {
@@ -274,6 +298,7 @@
         const host = $('tray');
         host.setPointerCapture(e.pointerId);
         const move = (ev) => {
+            if (!ev.buttons) return stop(ev);   // the release went unheard
             if (!on && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 6) return;
             if (!on) { on = true; api.begin(path, ...at(ev)); }
             api.move(...at(ev));
@@ -282,7 +307,7 @@
             ['pointermove', 'pointerup', 'pointercancel'].forEach(t => host.removeEventListener(t, t === 'pointermove' ? move : stop));
             window.removeEventListener('keydown', escape, true);
             if (!on) return;
-            if (ev.type === 'pointerup') api.drop(...at(ev)); else api.cancel();
+            if (ev.type.startsWith('pointer') && ev.type !== 'pointercancel') api.drop(...at(ev)); else api.cancel();
         };
         const escape = (ev) => { if (ev.key === 'Escape') stop(ev); };
         host.addEventListener('pointermove', move);
@@ -297,10 +322,18 @@
         const strip = $('strip');
         const left = strip.scrollLeft;
         const hadFocus = strip.contains(document.activeElement);
-        strip.replaceChildren(...slides().map(({ id }, i) => {
+        const words = (id, i) => `${i + 1}. ${S.slides[id].title || 'Untitled'}`;
+        if ([...strip.children].map(n => n.dataset.id).join() === slides().map(s => s.id).join()) {
+            slides().forEach(({ id }, i) => {
+                const node = strip.children[i];
+                node.tabIndex = id === selected ? 0 : -1;
+                node.setAttribute('aria-selected', id === selected);
+                node.lastElementChild.textContent = words(id, i);
+            });
+        } else strip.replaceChildren(...slides().map(({ id }, i) => {
             const s = S.slides[id];
             const node = el('div', { className: 'slide', tabIndex: id === selected ? 0 : -1, title: 'Drag to reorder' },
-                picture(s.type === 'image' ? s.src : s.clip), el('span', { textContent: `${i + 1}. ${s.title || 'Untitled'}` }));
+                picture(s.type === 'image' ? s.src : s.clip), el('span', { textContent: words(id, i) }));
             node.setAttribute('role', 'option');
             node.setAttribute('aria-selected', id === selected);
             node.dataset.id = id;
@@ -329,36 +362,50 @@
         reload();
     }
     function dragSlide(e, node) {
-        if (e.button) return;
+        if (e.button || e.ctrlKey) return;
         const strip = $('strip');
         const x0 = e.clientX;
+        let x = x0, rolling = 0;
         const order = () => [...strip.children].map(n => n.dataset.id);
         const before = order();
         strip.setPointerCapture(e.pointerId);
         const move = (ev) => {
-            if (!stripDrag && Math.abs(ev.clientX - x0) < 6) return;
-            stripDrag = true;
-            node.classList.add('dragging');
+            if (!ev.buttons) return stop(ev);   // the release went unheard
+            x = ev.clientX;
+            if (!stripDrag && Math.abs(x - x0) < 6) return;
+            if (!stripDrag) { stripDrag = true; node.classList.add('dragging'); rolling = setInterval(roll, 16); }
+            place();
+        };
+        // Held near an end, the strip keeps moving though the pointer does not.
+        const roll = () => {
             const box = strip.getBoundingClientRect();
-            if (ev.clientX > box.right - 50) strip.scrollLeft += 14;
-            if (ev.clientX < box.left + 50) strip.scrollLeft -= 14;
+            const by = x > box.right - 50 && x > x0 ? 8 : x < box.left + 50 && x < x0 ? -8 : 0;
+            if (!by) return;
+            strip.scrollLeft += by;
+            place();
+        };
+        const place = () => {
             const others = [...strip.children].filter(n => n !== node);
-            const next = others.find(n => { const r = n.getBoundingClientRect(); return ev.clientX < r.left + r.width / 2; }) || null;
+            const next = others.find(n => { const r = n.getBoundingClientRect(); return x < r.left + r.width / 2; }) || null;
             if (node.nextElementSibling !== next) strip.insertBefore(node, next);
         };
         const stop = (ev) => {
             strip.removeEventListener('pointermove', move);
             strip.removeEventListener('pointerup', stop);
             strip.removeEventListener('pointercancel', stop);
+            window.removeEventListener('keydown', escape, true);
+            clearInterval(rolling);
             const moved = stripDrag, now = order();
             stripDrag = false;
             node.classList.remove('dragging');
-            if (moved && ev.type === 'pointerup' && now.join() !== before.join()) { selected = node.dataset.id; reorder(now); }
+            if (moved && /^pointer(up|move)$/.test(ev.type) && now.join() !== before.join()) { selected = node.dataset.id; reorder(now); }
             else if (moved) renderStrip();
-            else pick(node.dataset.id);
+            else if (ev.type !== 'keydown') pick(node.dataset.id);
             const current = strip.querySelector('[aria-selected="true"]');
             if (current) current.focus({ preventScroll: true });
         };
+        const escape = (ev) => { if (ev.key === 'Escape') stop(ev); };
+        window.addEventListener('keydown', escape, true);
         strip.addEventListener('pointermove', move);
         strip.addEventListener('pointerup', stop);
         strip.addEventListener('pointercancel', stop);
@@ -412,7 +459,7 @@
             const flag = item().check && el('div', { className: 'flag' },
                 el('div', { textContent: 'The place named in these words was a guess. Correct them if it’s wrong.' }),
                 el('button', { type: 'button', textContent: 'It’s right', onclick: () => { change(() => { item().check = false; }); frame && frame.text(id, item()); } }));
-            panel.replaceChildren(picture(id), el('h2', { textContent: slugOf(id) }), ...(flag ? [flag] : []),
+            panel.replaceChildren(picture(id, { loading: 'eager', decoding: 'sync' }), el('h2', { textContent: slugOf(id) }), ...(flag ? [flag] : []),
                 field('Caption', item, 'caption', { rows: 3, hint: film ? 'Shown on hover. Leave blank for none.' : 'Shown on hover, and under the photograph when opened. Leave blank for none.' }),
                 field('Alt text', item, 'alt', { rows: 3, hint: 'Never shown. Read aloud by screen readers and used by image search.' }),
                 el('button', { type: 'button', textContent: removeLabel(), onclick: () => remove(id) }));
@@ -468,7 +515,7 @@
         moveCrop = (focus) => { if (id === selected) { at = readFocus(focus); draw(); } };
         draw();
         box.onpointerdown = (e) => {
-            if (e.button) return;
+            if (e.button || e.ctrlKey) return;
             e.preventDefault();
             frameEl.focus({ preventScroll: true });
             const r = box.getBoundingClientRect(), start = at, from = [e.clientX, e.clientY];
@@ -480,6 +527,7 @@
                 return p >= left && p <= left + size[k] ? null : p - size[k] / 2;
             });
             const shift = (ev) => {
+                if (!ev.buttons) return stop(ev);   // the release went unheard
                 const next = [ev.clientX, ev.clientY].map((c, k) => {
                     if (!loose[k]) return start[k];
                     const base = centre[k] === null ? start[k] / 100 * (1 - size[k]) : centre[k];
@@ -494,8 +542,8 @@
             shift(e);
             const stop = (ev) => {
                 box.onpointermove = box.onpointerup = box.onpointercancel = null;
-                if (ev.type === 'pointerup' && at.join() !== start.join()) setFocus(id, text());
-                else if (ev.type !== 'pointerup') { at = start; draw(); if (frame && frame.focus) frame.focus(id, was); }
+                if (ev.type !== 'pointercancel' && at.join() !== start.join()) setFocus(id, text());
+                else if (ev.type === 'pointercancel') { at = start; draw(); if (frame && frame.focus) frame.focus(id, was); }
             };
             box.onpointermove = shift;
             box.onpointerup = box.onpointercancel = stop;
@@ -653,6 +701,8 @@
     }
     function shortcut(key, shift) {
         if (busy || $('dialog').open) return;
+        // Mid-drag, undo means never mind.
+        if (frame && frame.dragging && frame.dragging()) return frame.cancel();
         if (key === 's') save();
         else if (shift) travel(redo, undo);
         else travel(undo, redo);
@@ -661,7 +711,13 @@
     // ---------------------------------------------------------------- wiring
     window.addEventListener('keydown', (e) => {
         const k = e.key.toLowerCase();
-        if (!(e.metaKey || e.ctrlKey) || (k !== 'z' && k !== 's')) return;
+        if (!(e.metaKey || e.ctrlKey)) {
+            // The selected photograph answers its keys wherever the last click was.
+            if (page === 'mosaic' && frame && frame.key && !$('live').checked && !busy && !$('dialog').open
+                && !e.target.closest('input, textarea, select, .tabs') && frame.key(e.key)) e.preventDefault();
+            return;
+        }
+        if (k !== 'z' && k !== 's') return;
         e.preventDefault();
         shortcut(k, e.shiftKey);
     });
@@ -692,6 +748,7 @@
         if (!samePage || !shown().includes(selected)) selected = page === 'landing' ? slides()[0].id : null;
         // Loaded afresh: the page chooses its view from the width as it opens.
         frame = null;
+        keepScroll = 0;
         render();
         reload();
     }

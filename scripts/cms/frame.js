@@ -38,6 +38,10 @@
             border-radius: 3px; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.4); background-size: cover; background-position: center;
         }
         .cms-dragging, .cms-dragging * { cursor: grabbing !important; }
+        /* No bounce at the ends, no swiping back a page, and no browser nudging
+           the scroll to make up for tiles that were moved on purpose. */
+        .cms-edit, .cms-edit body, .cms-edit #overview { overscroll-behavior: none; }
+        .cms-edit #overview, .cms-edit #overview * { overflow-anchor: none; }
     `;
     document.head.appendChild(style);
     const root = document.documentElement;
@@ -47,6 +51,9 @@
     // Capture phase, on window: ahead of every listener the page has.
     const own = (type, handler) => window.addEventListener(type, handler, { capture: true, passive: false });
     const swallow = (e) => { e.preventDefault(); e.stopImmediatePropagation(); };
+    // The page is drawn scaled down, so a slip of the hand covers more of its
+    // pixels the smaller it is shown. Distances a hand makes go through this.
+    const hand = (px) => px / host.scale();
 
     own('keydown', (e) => {
         const k = e.key.toLowerCase();
@@ -76,6 +83,7 @@
         let columns = window.galleryColumns(galleryView());
         let selected = null;
         let drag = null;
+        let press = null;
         const copy = (cols) => cols.map(c => c.slice());
         const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -108,12 +116,20 @@
             });
         }
 
+        /** Where a tile is going to be, though it may still be sliding there. */
+        function resting(tile) {
+            const { top, bottom } = tile.getBoundingClientRect();
+            const css = getComputedStyle(tile).transform;
+            const slid = css === 'none' ? 0 : new DOMMatrix(css).m42;
+            return { top: top - slid, bottom: bottom - slid };
+        }
+
         function select(path, { scroll = false, tell = true } = {}) {
             galleryTiles.forEach((t, p) => t.classList.toggle('cms-selected', p === path));
             selected = path;
             const tile = path && galleryTiles.get(path);
             if (scroll && tile && tile.isConnected) {
-                const r = tile.getBoundingClientRect();
+                const r = resting(tile);
                 if (r.top < 0 || r.bottom > overview.clientHeight) {
                     overview.scrollBy({ top: (r.top + r.bottom - overview.clientHeight) / 2, behavior: still ? 'auto' : 'smooth' });
                 }
@@ -156,19 +172,32 @@
             drag = {
                 path, tile, ghost, fromTray, x, y, before: copy(columns),
                 dx: from ? x - from.left : width / 2, dy: from ? y - from.top : height / 2, frame: 0,
+                y0: y, armed: false, speed: 0, owed: 0, at: performance.now(),
             };
             select(path, { tell: !fromTray });
             follow(x, y);
             const tick = () => {
                 if (!drag) return;
-                // Near an edge, scroll; quicker the closer the pointer gets.
-                const zone = overview.clientHeight * 0.14;
-                const push = drag.y < zone ? drag.y - zone : drag.y > overview.clientHeight - zone ? drag.y - overview.clientHeight + zone : 0;
-                if (push && inside(drag.x, drag.y, 200)) {
-                    const was = overview.scrollTop;
-                    overview.scrollTop += Math.max(-1, Math.min(1, push / zone)) * overview.clientHeight * 0.03;
-                    if (overview.scrollTop !== was) settle();
-                }
+                const now = performance.now();
+                const dt = Math.min(0.05, (now - drag.at) / 1000);
+                drag.at = now;
+                // Near an edge, scroll; quicker the closer the pointer gets. A
+                // tile picked up near an edge must first be carried towards it,
+                // or away and back: picking one up is not asking to scroll.
+                const height = overview.clientHeight;
+                const zone = Math.min(height * 0.14, hand(110));
+                const push = Math.max(-1, Math.min(1, (drag.y < zone ? drag.y - zone : Math.max(0, drag.y - height + zone)) / zone));
+                if (!push || (drag.y - drag.y0) * push > hand(30) * Math.abs(push)) drag.armed = true;
+                const near = drag.fromTray ? inside(drag.x, drag.y) : inside(drag.x, drag.y, hand(200));
+                const want = drag.armed && near ? push * Math.abs(push) * height * 1.3 : 0;
+                // Gathers speed, but stops or turns at once. By the clock, not
+                // the frame, so a 120Hz screen does not run twice as fast.
+                if (!want || want * drag.speed < 0) drag.speed = 0;
+                drag.speed += (want - drag.speed) * Math.min(1, dt * 6);
+                // Safari scrolls whole pixels only, so save up the fractions.
+                drag.owed = want ? drag.owed + drag.speed * dt : 0;
+                const whole = Math.trunc(drag.owed);
+                if (whole) { drag.owed -= whole; overview.scrollTop += whole; }
                 drag.frame = requestAnimationFrame(tick);
             };
             drag.frame = requestAnimationFrame(tick);
@@ -197,6 +226,7 @@
             if (!drag) return;
             const d = drag;
             drag = null;
+            press = null;
             cancelAnimationFrame(d.frame);
             d.ghost.remove();
             d.tile.classList.remove('cms-moving');
@@ -220,54 +250,79 @@
                 const to = c + (key === 'ArrowLeft' ? -1 : 1);
                 if (!next[to]) return;
                 const box = grid.children[to].getBoundingClientRect();
-                next[to].splice(target(box.left + box.width / 2, galleryTiles.get(selected).getBoundingClientRect().top, selected)[1], 0, selected);
+                next[to].splice(target(box.left + box.width / 2, resting(galleryTiles.get(selected)).top, selected)[1], 0, selected);
             }
             show(next);
             select(selected, { scroll: true, tell: false });
             host.arrange(copy(next), selected);
         }
 
-        let press = null;
+        let scrolled = -1e9;
+        overview.addEventListener('scroll', () => {
+            scrolled = performance.now();
+            if (drag) settle();   // the page moved under the tile being held
+        }, { passive: true });
+
         own('pointerdown', (e) => {
             if (!editing) return;
             e.stopImmediatePropagation();
-            const tile = e.target.closest && e.target.closest('.gallery-item');
-            if (e.button || !tile) return;
-            press = { tile, x: e.clientX, y: e.clientY, id: e.pointerId };
+            // Control-click opens a menu, and its release is never reported.
+            if (e.button || e.ctrlKey || !grid.contains(e.target)) return;
+            const now = performance.now();
+            press = {
+                tile: e.target.closest('.gallery-item'), x: e.clientX, y: e.clientY, id: e.pointerId, at: now,
+                // Pressing on a page still in motion is how one stops it.
+                stopping: now - scrolled < 150,
+            };
+            // Captured, so the release is heard even outside the frame.
+            if (press.tile) try { overview.setPointerCapture(press.id); } catch (_) {}
         });
         own('pointermove', (e) => {
             if (!editing || !press || e.pointerId !== press.id) return;
             e.stopImmediatePropagation();
+            // Moving with no button held: the release went unheard. Let go here
+            // rather than have the tile, and the scrolling, follow the pointer.
+            if (!e.buttons) return lift(true)(e);
             if (drag) return follow(e.clientX, e.clientY);
-            if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 6) return;
-            // Captured, so the drag survives leaving the frame.
-            try { overview.setPointerCapture(press.id); } catch (_) {}
+            if (!press.tile) return;
+            // Held on past the stop, it becomes an ordinary press from here.
+            if (press.stopping && performance.now() - press.at < 250) { press.x = e.clientX; press.y = e.clientY; return; }
+            if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < hand(6)) return;
             begin(pathOf.get(press.tile), press.x, press.y);
             follow(e.clientX, e.clientY);
         });
         const lift = (keep) => (e) => {
             if (!press || e.pointerId !== press.id) return;
             const wasDrag = drag;
-            const { tile } = press;
+            const { tile, stopping } = press;
             press = null;
             // Released past the edge still counts: the page is showing where the
             // tile would land, and Escape is there for changing one's mind.
             if (wasDrag) end(keep);
-            else if (keep) select(pathOf.get(tile));
+            else if (keep && !stopping) select(tile ? pathOf.get(tile) : null);
         };
         own('pointerup', lift(true));
         own('pointercancel', lift(false));
+        const letGo = () => { press = null; end(false); };
+        window.addEventListener('blur', () => { if (press) letGo(); });
+        own('contextmenu', () => { if (press) letGo(); });
         own('click', (e) => { if (editing) swallow(e); });
         own('keydown', (e) => {
             if (!editing || e.metaKey || e.ctrlKey) return;
-            if (drag) { if (e.key === 'Escape') { swallow(e); press = null; end(false); } return; }
+            if (drag) { swallow(e); if (e.key === 'Escape') end(false); return; }
             const tile = e.target.closest && e.target.closest('.gallery-item');
             if ((e.key === 'Enter' || e.key === ' ') && tile) { swallow(e); select(pathOf.get(tile)); }
-            else if (!selected) return;
-            else if (e.key.startsWith('Arrow')) { swallow(e); nudge(e.key); }
-            else if (e.key === 'Delete' || e.key === 'Backspace') { swallow(e); host.remove(selected); }
-            else if (e.key === 'Escape') { swallow(e); select(null); }
+            else if (key(e.key)) swallow(e);
         });
+        /** Keys for the selected tile. The editor passes on those pressed out there. */
+        function key(k) {
+            if (!selected || drag) return false;
+            if (/^Arrow(Up|Down|Left|Right)$/.test(k)) nudge(k);
+            else if (k === 'Delete' || k === 'Backspace') host.remove(selected);
+            else if (k === 'Escape') select(null);
+            else return false;
+            return true;
+        }
 
         measureEnds();
         window.addEventListener('resize', measureEnds);
@@ -289,6 +344,8 @@
             move: follow,
             drop: (x, y) => end(inside(x, y)),
             cancel: () => end(false),
+            dragging: () => Boolean(drag),
+            key,
         };
     }
 
@@ -329,7 +386,7 @@
         // Drag the picture itself to choose what the crop keeps.
         let pan = null;
         own('pointerdown', (e) => {
-            if (!editing || e.button || !e.target.closest('.slide') || isAnimating()) return;
+            if (!editing || e.button || e.ctrlKey || !e.target.closest('.slide') || isAnimating()) return;
             const item = LANDING_SLIDES[activeIndex];
             pan = { id: idAt(activeIndex), x: e.clientX, y: e.clientY, from: read(item.focus), was: item.focus, room: spare(activeIndex), focus: null, pointer: e.pointerId };
             slidesEl.setPointerCapture(e.pointerId);
@@ -338,8 +395,9 @@
         own('pointermove', (e) => {
             if (!pan || e.pointerId !== pan.pointer) return;
             swallow(e);
+            if (!e.buttons) return drop(true)(e);   // the release went unheard
             const moved = [e.clientX - pan.x, e.clientY - pan.y];
-            if (!pan.focus && Math.hypot(...moved) < 4) return;
+            if (!pan.focus && Math.hypot(...moved) < hand(4)) return;
             const at = pan.from.map((p, k) => (pan.room[k] > 2 ? Math.round(Math.max(0, Math.min(100, p - moved[k] / pan.room[k] * 100))) : p));
             const focus = `${at[0]}% ${at[1]}%`;
             if (focus === pan.focus) return;
@@ -356,6 +414,7 @@
         };
         own('pointerup', drop(true));
         own('pointercancel', drop(false));
+        own('wheel', (e) => { if (pan) swallow(e); });   // or the slide leaves mid-drag
         own('keydown', (e) => { if (pan && e.key === 'Escape') { swallow(e); drop(false)(e); } });
 
         let told = activeIndex;
