@@ -5,7 +5,7 @@ shot mostly on 35mm.
 
 **Live:** [www.thetraversal.ca](https://www.thetraversal.ca)
 
-![The Traversal](assets/photos/01.jpg)
+![The Traversal](assets/photos/01.webp)
 
 ## The site
 
@@ -16,8 +16,9 @@ Two pages, no build step, no framework.
   Click or tap anywhere to enter.
 - **`mosaic.html`** — the gallery. A masonry of everything, with a lightbox for
   photographs and fullscreen playback for films.
-- **`gallery-manifest.js`** — the running order of the mosaic. This is the only
-  file you edit to add, remove or reorder work.
+- **`gallery-manifest.js`** — what is in the mosaic and which column each piece
+  sits in, for each size of screen.
+- **`scripts/cms/`** — the editor that arranges both pages. Runs on this Mac only.
 
 Plain HTML, CSS and JavaScript. Cormorant Garamond and Darker Grotesque from
 Google Fonts. Deployed from `main` to GitHub Pages.
@@ -27,110 +28,116 @@ Google Fonts. Deployed from `main` to GitHub Pages.
 ```
 ├── index.html              landing sequence
 ├── mosaic.html             gallery
-├── gallery-manifest.js     gallery running order — edit this
+├── gallery-manifest.js     gallery contents and arrangement
 ├── assets/                 everything the site serves
-│   ├── photos/             web-sized photographs (long edge 2200px)
+│   ├── photos/             web-sized photographs (WebP, long edge 2200px)
 │   │   └── sized/          800w and 1200w copies for the gallery tiles
 │   ├── video/              web-sized loops (long edge 1920px)
 │   │   └── mobile/         portrait crops, landing page only
 │   ├── posters/            first frame of each loop
 │   └── site/               favicon, about portrait, link-preview image
 ├── scripts/
-│   ├── optimize-photos.py  _masters/photos → assets/photos (+ sized copies)
-│   ├── make-og-image.py    assets/site/og-image.jpg, the link-preview card
+│   ├── cms/                the editor: double-click open.command
+│   ├── codec.mjs           resizing and compression, with Squoosh's codecs
+│   ├── optimize-photos.mjs _masters/photos → assets/photos (+ sized copies)
+│   ├── poster.mjs          first frame of a clip → its poster
+│   ├── make-og-image.mjs   assets/site/og-image.jpg, the link-preview card
 │   ├── encode-video.sh     _masters/video  → assets/video + posters
-│   └── curate-order.py     re-sequences the mosaic for visual variety
+│   └── curate-order.py     suggests a running order for visual variety
 └── _masters/               originals — git-ignored, never published
 ```
 
-`assets/` holds only web copies, and every one of them is generated from
-`_masters/` by the two scripts. Originals never enter the repository, which is
-what keeps the published site small enough for Pages to build quickly.
+`assets/` holds only web copies, generated from `_masters/` by the scripts. The
+early numbered photographs (`01` to `32`) are links into `_masters/photos-original/`,
+where the lab's own file names are kept. Nine photographs have no scan here, only
+the 2200px copy that was on the site, kept as their master: `33`, `bar-tartare`,
+`cass-and-aiden`, the four `ellipsis-` ones, `ethan-and-roman` and
+`man-under-snowy-mountain`. Drop the real scan over one in `_masters/photos/` and
+run `node scripts/optimize-photos.mjs --force <name>` to improve it.
 
-## Adding work
+## Editing the site
 
-1. Drop the originals into `_masters/photos/` or `_masters/video/`. Any size,
-   any orientation — they are never published.
+Double-click **`scripts/cms/open.command`** (or run `node scripts/cms/server.mjs`).
+The editor opens in the browser; leave its Terminal window open while you work.
 
-2. Run whichever applies:
+- **Mosaic** and **Landing** pick the page. **Desktop**, **Large screen**, **iPad**
+  and **Phone** pick the screen.
+- Drag photographs on the page itself. Other columns stay as they are, and each
+  column shows how far short of the longest it ends.
+- Other screens follow Desktop until you change one, and then keep their own
+  arrangement (marked with a dot). **Reset to Desktop** makes one follow again.
+- Click a photograph for its caption (shown on hover, and under the opened
+  photograph) and its alt text (read by screen readers and image search). Words
+  are shared by every screen.
+- On the landing page, drag the picture itself, or the frame over it on the right,
+  to choose what shows when a screen crops it. Each screen has its own crop.
+- Drop photographs or films on the window to add them. They wait on the left, with
+  anything removed, until you drag them in. Nothing is ever deleted.
+- **Save** writes the files on this Mac. **Publish** commits just those files and
+  pushes them to GitHub, after showing what will go.
 
-   ```bash
-   python3 scripts/optimize-photos.py    # photographs
-   ./scripts/encode-video.sh             # films
-   ```
+| Screen | Width | Columns |
+|---|---|---|
+| Phone | to 520px | 1 |
+| iPad | 521–1000px | 2 |
+| Desktop | 1001–1599px | 3 |
+| Large screen | 1600px and up | 4 |
 
-   Both skip anything already built; pass `--force` to redo. Photographs come out
-   at 2200px on the long edge as progressive JPEG, plus 800px- and 1200px-wide
-   copies in `assets/photos/sized/` that the gallery tiles load instead. Films come out at 1920px on
-   the long edge with a keyframe every second, and a poster taken from their own
-   first frame. Orientation is preserved, so a vertical clip stays vertical.
+Width alone decides, so an iPad held sideways gets Desktop, and a phone held
+sideways gets the iPad mosaic. The landing page keeps the slides it opened with.
 
-3. Add a line to `gallery-manifest.js` where you want it to appear:
+Unsaved changes are kept in `_masters/cms/`, with the words of unused work.
 
-   ```js
-   image('assets/photos/portra-041.jpg', 2200, 1470),
-   video('assets/video/garibaldi.mp4', 1080, 1920),
-   ```
+### By hand
 
-   The two numbers are the file's real pixel dimensions. Add the tint and a
-   one-line description of the photograph as alt text, e.g.
-   `image('assets/photos/portra-041.jpg', 2200, 1470, '#5d563c', 'A trail above Garibaldi Lake')`.
-   The alt text is what screen readers say and what image search indexes. They hold the tile's
-   shape before the media loads so the masonry doesn't jump while someone is
-   reading it. Check them with:
+The editor only rewrites the parts of `gallery-manifest.js`, `index.html` and
+`mosaic.html` between `CMS:` markers, and reads hand edits back.
 
-   ```bash
-   sips -g pixelWidth -g pixelHeight assets/photos/portra-041.jpg
-   ```
+```bash
+node scripts/optimize-photos.mjs      # photographs in _masters/photos
+./scripts/encode-video.sh             # films in _masters/video
+```
 
-4. Bump `ASSET_VERSION` at the top of `gallery-manifest.js` if you replaced an
-   existing file, so browsers refetch, and the `?v=` on the manifest's own
-   `<script>` tag in `mosaic.html`.
+Both skip anything already built; pass `--force` to redo. Photographs come out
+upright, in sRGB, at 2200px on the long edge as WebP, plus 800px- and 1200px-wide
+copies in `assets/photos/sized/` that the gallery tiles load instead.
+Films come out at 1920px on the long edge with a keyframe every second, and a
+poster taken from their own first frame.
 
-5. Optionally re-sequence the gallery:
+A piece needs a line in the list (path, real pixel size, tint, alt text, caption)
+and its path in a column of `GALLERY_LAYOUTS`. If you replace an existing file,
+bump `ASSET_VERSION`; if you edit the manifest, bump the `?v=` on its `<script>`
+tag in `mosaic.html`.
 
-   ```bash
-   python3 scripts/curate-order.py           # propose an order
-   python3 scripts/curate-order.py --write   # apply it
-   ```
+## Suggesting an order
 
-## Why the running order is generated
+```bash
+python3 scripts/curate-order.py
+```
 
-The mosaic is CSS `column-count`, which fills **column-major**. With 70 tiles
-over three columns the browser puts items 0–21 in the first column, 22–45 in the
-second and 46–69 in the third. So the tile beside item 0 is item ~22, not item 1
-— and the first screenful is the top of every column at once. Sequencing by hand
-cannot control that, and the split points move at every breakpoint.
+This measures each photograph (colour, tone, saturation, hue, shape) and proposes
+an order in which no two similar tiles touch at any width, films stay spread out,
+and the tops of the columns contrast. It takes a few minutes and changes nothing.
 
-`curate-order.py` measures each photograph (mean CIELAB colour, tone, saturation,
-hue, aspect), reproduces that balanced fill at 2, 3 and 4 columns, derives the
-real neighbour pairs from the resulting geometry, and anneals the order so that
-no two similar tiles touch at any width, films stay evenly spread, and the tops
-of the columns — the whole first impression — contrast strongly with each other.
-
-Edit the order by hand whenever you like; the script is a starting point, not a
-gate.
+A screen that follows Desktop reads Desktop's columns one after another and cuts
+that run into its own number of columns, as evenly as it can.
 
 Photographs are named after the film stock they were shot on
-(`portra-008.jpg`, `gold-021.jpg`, `cinestill400d-030.jpg`); the earlier
+(`portra-008.webp`, `gold-021.webp`, `cinestill400d-030.webp`); the earlier
 numbered scans keep their original names.
 
 ## The landing sequence
 
-Its slides live in the `LANDING_SLIDES` array near the top of `index.html`'s
-script. Films are named by slug and resolved at runtime to the right encode:
+Edit it with the editor's **Landing** tab. The slides live between the
+`CMS:SLIDES` markers in `index.html`: `LANDING_LIBRARY` holds each slide's media
+and words, and `LANDING_LAYOUTS` the order for each screen. Films are named by
+slug and resolved at runtime to the right encode.
 
-```js
-{ type: 'video', clip: 'icefields-1', title: 'Icefields Parkway', sub: 'Banff National Park' },
-{ type: 'image', src: 'assets/photos/01.jpg', title: 'Takakkaw Falls', sub: 'Yoho National Park' },
-```
-
-A `clip` needs four files, all produced by `encode-video.sh`:
-`assets/video/<slug>.mp4`, `assets/video/mobile/<slug>.mp4`, and posters
-`assets/posters/<slug>.jpg` and `<slug>-m.jpg`. Phones get the portrait crop —
+A clip needs its landscape encode and poster, plus a portrait crop for phones
+(`assets/video/mobile/<name>.mp4` and `assets/posters/<name>-m.webp`).
 `object-fit: cover` otherwise reduces a 16:9 frame to a narrow strip and upscales
-it, which costs more visible quality than the codec does. To add a new landing
-film, add its slug to `MOBILE_CROPS` in the script so the portrait crop is built.
+it, which costs more visible quality than the codec does. Saving in the editor cuts
+any crop that is missing, one for each position chosen.
 
 ## The work page
 
@@ -155,9 +162,15 @@ Then open <http://localhost:8000>. There is nothing to install or compile.
 ## Requirements for the scripts
 
 ```bash
-brew install ffmpeg
-python3 -m pip install Pillow
+brew install ffmpeg node
+npm install --prefix scripts          # image tools; open.command does this itself
+python3 -m pip install Pillow         # only for curate-order.py
 ```
+
+Pictures are resized and compressed with the codecs behind
+[Squoosh](https://squoosh.app), published for Node as jSquash: Lanczos3 in linear
+light, then WebP at quality 85 (`scripts/codec.mjs`). Squoosh has no video codecs;
+films are H.264 from ffmpeg.
 
 ## Contact
 

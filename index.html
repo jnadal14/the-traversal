@@ -15,7 +15,7 @@
          is static and absolute. The image is unversioned on purpose: platforms
          cache the card by URL for weeks, so if it changes, re-scrape it in the
          Facebook Sharing Debugger rather than renaming it. Built by
-         scripts/make-og-image.py. -->
+         scripts/make-og-image.mjs. -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="The Traversal">
     <meta property="og:locale" content="en_CA">
@@ -64,8 +64,10 @@
          Desktop pulls the 1080p landscape encode, phones the portrait crop, so
          neither downloads pixels the other will never show. Each poster is
          frame 0 of its own encode, which makes the poster->video swap invisible. -->
-    <link rel="preload" href="assets/posters/icefields-1.jpg?v=20260827" as="image" fetchpriority="high" media="(min-width: 769px)">
-    <link rel="preload" href="assets/posters/icefields-1-m.jpg?v=20260827" as="image" fetchpriority="high" media="(max-width: 768px)">
+    <!-- CMS:PRELOAD:START  each width's opening slide; the editor rewrites these -->
+    <link rel="preload" href="assets/posters/icefields-1-m.webp?v=20260827" as="image" fetchpriority="high" media="(max-width: 768px)">
+    <link rel="preload" href="assets/posters/icefields-1.webp?v=20260827" as="image" fetchpriority="high" media="(min-width: 769px)">
+    <!-- CMS:PRELOAD:END -->
     <!-- The two `as="video"` preloads that used to sit here did nothing. Measured
          on the deployed site: the hero clip's Resource Timing initiator is
          "video", not "link" — the preload never served the request, so the fetch
@@ -88,7 +90,9 @@
             --font-display: 'Cormorant Garamond', serif;
             --font-body: 'Darker Grotesque', sans-serif;
             --hint-clearance: 4.5rem;
+            --overscan: 8vh;    /* how far .slide-media runs past each edge */
         }
+        @supports (height: 1dvh) { :root { --overscan: 8dvh; } }
 
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -161,7 +165,15 @@
             width: 100%;
             height: 100%;
             object-fit: cover;
-            object-position: center center;
+            /* Which part of the picture survives the crop, set per slide by
+               placeFocus(). 0 is its top edge resting on the top of the screen
+               and 1 its bottom edge on the bottom. The second term undoes the
+               media's overscan, which would otherwise hold the last 8% of the
+               picture off screen where no setting could reach it. The bare strip
+               that leaves in the overscan only ever travels off screen: the
+               parallax moves media towards the side the slide is leaving by. */
+            object-position: var(--focus-x, 50%)
+                calc(var(--focus-y, 0.5) * 100% + var(--overscan) * (1 - 2 * var(--focus-y, 0.5)));
             display: block;
             background: #050505;
         }
@@ -460,6 +472,7 @@
 
         @media (prefers-reduced-motion: reduce) {
             .hint, .enter-veil-text { animation: none; }
+            :root { --overscan: 0px; }
             .slide-media { inset: 0; height: 100%; will-change: auto; }
             .enter-veil, .enter-veil.is-fading { transition: none !important; }
             /* Show every caption outright rather than sliding one in per slide. */
@@ -472,7 +485,7 @@
         }
 
         @media (max-width: 768px) {
-            :root { --hint-clearance: 5.25rem; }
+            :root { --hint-clearance: 5.25rem; --overscan: 0px; }
 
             .brand-mark .tagline { display: none; }
 
@@ -605,21 +618,61 @@
         })();
     </script>
     <script>
-        // Landing slides — edit this list to change the loop.
+        // Landing slides. The editor (scripts/cms/open.command) rewrites the part
+        // between the CMS markers; hand edits there are fine too.
+        //
+        // LANDING_LIBRARY is every slide and its words, shared by all views.
         // type: 'image' | 'video'.  sub is optional (leave '' to hide).
         // Video slides name a clip; pickMedia() resolves it to the landscape or
-        // portrait encode plus the matching poster.
+        // portrait encode plus the matching poster. crops names the portrait
+        // encode for each focus; without one, phones get the landscape encode.
+        //
+        // LANDING_LAYOUTS is each view's running order, at the same widths as the
+        // mosaic's views. null means "follow desktop". focus says which part of
+        // the picture to keep when the screen crops it: 'X% Y%', from '0% 0%'
+        // (top left) to '100% 100%'. 'left' is an older way to say its left side.
         const ASSET_V = '?v=20260827';
-        const LANDING_SLIDES = [
-            { type: 'video', clip: 'icefields-1'   ,                      title: 'Icefields Parkway', sub: 'Banff National Park' },
-            { type: 'image', src: 'assets/photos/01.jpg',                        title: 'Takakkaw Falls', sub: 'Yoho National Park' },
-            { type: 'image', src: 'assets/photos/cass-and-aiden.jpg',       title: 'Back to Me',      sub: 'Dirty Aesthetic · Cover Art' },
-            { type: 'image', src: 'assets/photos/03.jpg',                        title: 'King’s Peak', sub: 'Strathcona Provincial Park' },
-            { type: 'video', clip: 'fire-lookout-1',                   title: 'Hidden Lake Lookout', sub: 'North Cascades' },
-            { type: 'image', src: 'assets/photos/man-under-snowy-mountain.jpg', title: 'Whistler',    sub: 'Avalanche Safety Training' },
-            { type: 'video', clip: 'saskatchewan-1',                             title: 'Saskatchewan', sub: 'Windmill', focus: 'left' },
-            { type: 'image', src: 'assets/photos/06.jpg',                        title: 'Kokanee Glacier', sub: 'Provincial Park' },
-        ];
+        // CMS:SLIDES:START
+        const LANDING_LIBRARY = {
+            'icefields-1': { type: 'video', clip: 'icefields-1', title: 'Icefields Parkway', sub: 'Banff National Park', crops: { center: 'icefields-1' } },
+            'assets/photos/cass-and-aiden.webp': { type: 'image', src: 'assets/photos/cass-and-aiden.webp', title: 'Back to Me', sub: 'Dirty Aesthetic · Cover Art' },
+            'assets/photos/portra-008.webp': { type: 'image', src: 'assets/photos/portra-008.webp', title: 'Studio', sub: '' },
+            'assets/photos/03.webp': { type: 'image', src: 'assets/photos/03.webp', title: 'King’s Peak', sub: 'Strathcona Provincial Park' },
+            'fire-lookout-1': { type: 'video', clip: 'fire-lookout-1', title: 'Hidden Lake Lookout', sub: 'North Cascades', crops: { center: 'fire-lookout-1' } },
+            'assets/photos/man-under-snowy-mountain.webp': { type: 'image', src: 'assets/photos/man-under-snowy-mountain.webp', title: 'Whistler', sub: 'Avalanche Safety Training' },
+            'assets/photos/05.webp': { type: 'image', src: 'assets/photos/05.webp', title: '', sub: '' },
+            'saskatchewan-1': { type: 'video', clip: 'saskatchewan-1', title: 'Saskatchewan', sub: 'Windmill', crops: { left: 'saskatchewan-1' } },
+            'assets/photos/06.webp': { type: 'image', src: 'assets/photos/06.webp', title: 'Kokanee Glacier', sub: 'Provincial Park' },
+        };
+        const LANDING_LAYOUTS = {
+            desktop: [
+                { id: 'icefields-1' },
+                { id: 'assets/photos/cass-and-aiden.webp' },
+                { id: 'assets/photos/portra-008.webp' },
+                { id: 'assets/photos/03.webp' },
+                { id: 'fire-lookout-1' },
+                { id: 'assets/photos/man-under-snowy-mountain.webp' },
+                { id: 'assets/photos/05.webp' },
+                { id: 'saskatchewan-1', focus: 'left' },
+                { id: 'assets/photos/06.webp' },
+            ],
+            wide: null,
+            tablet: null,
+            phone: null,
+        };
+        // CMS:SLIDES:END
+
+        const landingView = () => window.matchMedia('(max-width: 520px)').matches ? 'phone'
+            : window.matchMedia('(max-width: 1000px)').matches ? 'tablet'
+            : window.matchMedia('(min-width: 1600px)').matches ? 'wide'
+            : 'desktop';
+        const landingLayout = (view) => LANDING_LAYOUTS[view] || LANDING_LAYOUTS.desktop;
+        // Chosen once and kept for the visit: turning a phone sideways changes
+        // its width, and swapping the slides under someone mid-look would be
+        // far stranger than keeping the ones they arrived with.
+        const LANDING_VIEW = landingView();
+        const LANDING_SLIDES = landingLayout(LANDING_VIEW)
+            .map((entry) => ({ ...LANDING_LIBRARY[entry.id], focus: entry.focus || 'center' }));
 
         // ---------------------------------------------------------------------
         // How this page works
@@ -658,11 +711,32 @@
         // Keyed off layout width alone so it matches the <link media> preloads.
         function pickMedia(item) {
             if (item.type !== 'video') return { src: item.src, poster: item.poster };
-            const portrait = isMobileLayout;
+            const crop = portraitCrop(item);
             return {
-                src: (portrait ? 'assets/video/mobile/' : 'assets/video/') + item.clip + '.mp4' + ASSET_V,
-                poster: 'assets/posters/' + item.clip + (portrait ? '-m' : '') + '.jpg' + ASSET_V,
+                src: (crop ? 'assets/video/mobile/' + crop : 'assets/video/' + item.clip) + '.mp4' + ASSET_V,
+                poster: 'assets/posters/' + (crop ? crop + '-m' : item.clip) + '.webp' + ASSET_V,
             };
+        }
+        // The portrait encode cut for this slide's focus, if this layout wants
+        // one and it exists. Otherwise the landscape encode, nudged by CSS.
+        function portraitCrop(item) {
+            if (item.type !== 'video' || !isMobileLayout || !item.crops) return '';
+            // An upright film needs no cutting, so one encode serves any focus.
+            return item.crops.full || item.crops[focusKey(item.focus)] || '';
+        }
+        function focusKey(focus) {
+            const x = parseInt(focus, 10);
+            return Number.isNaN(x) ? focus : x === 50 ? 'center' : 'x' + x;
+        }
+        function placeFocus(media, item) {
+            const at = /^(\d+)% (\d+)%$/.exec(item.focus);
+            media.style.setProperty('--focus-x', at ? at[1] + '%' : '50%');
+            media.style.setProperty('--focus-y', at ? at[2] / 100 : 0.5);
+            media.classList.toggle('media-focus-left', item.focus === 'left');
+            // That portrait encode was cut to exactly this framing, so the CSS
+            // nudge would double-apply it. Percentages need no such exception:
+            // the same share of a slice and of the whole land on the same spot.
+            media.classList.toggle('media-precropped', item.focus === 'left' && Boolean(portraitCrop(item)));
         }
 
         // ---------- Build slides ----------
@@ -677,10 +751,7 @@
 
             const media = document.createElement('div');
             media.className = 'slide-media';
-            if (item.focus === 'left') media.classList.add('media-focus-left');
-            // Portrait encodes are already cropped to this framing, so the CSS
-            // nudge would double-apply it.
-            if (item.type === 'video' && isMobileLayout) media.classList.add('media-precropped');
+            placeFocus(media, item);
 
             const resolved = pickMedia(item);
 
@@ -737,7 +808,7 @@
             } else {
                 const img = document.createElement('img');
                 img.src = resolved.src;
-                img.alt = item.title + (item.sub ? ', ' + item.sub : '');
+                img.alt = [item.title, item.sub].filter(Boolean).join(', ');
                 img.loading = opts.priority || opts.nearby ? 'eager' : 'lazy';
                 img.decoding = 'async';
                 // The slide after the opening clip is the first thing a visitor
@@ -753,9 +824,12 @@
             caption.innerHTML =
                 '<span class="slide-index">' + idx + '</span>' +
                 '<span class="slide-title-wrap">' +
-                    '<span class="slide-title">' + item.title + '</span>' +
-                    (item.sub ? '<span class="slide-sub">' + item.sub + '</span>' : '') +
+                    '<span class="slide-title"></span>' +
+                    (item.sub ? '<span class="slide-sub"></span>' : '') +
                 '</span>';
+            // As text, never markup: a title may well contain & or <.
+            caption.querySelector('.slide-title').textContent = item.title;
+            if (item.sub) caption.querySelector('.slide-sub').textContent = item.sub;
 
             slide.appendChild(media);
             slide.appendChild(caption);
@@ -953,6 +1027,7 @@
         // One step from the slide already being travelled to, not from the
         // mid-flight position, so a quick second gesture always means "one more".
         function step(dir) {
+            if (SLIDE_COUNT < 2) return;   // one slide has nowhere to go
             const from = isAnimating() ? target : Math.round(pos);
             goTo(from + dir);
         }
@@ -1021,7 +1096,7 @@
 
         slidesEl.addEventListener('pointerdown', (e) => {
             downX = e.clientX; downY = e.clientY; moved = false;
-            if (e.pointerType === 'mouse' || !e.isPrimary || navigating || veilIsUp()) return;
+            if (e.pointerType === 'mouse' || !e.isPrimary || navigating || veilIsUp() || SLIDE_COUNT < 2) return;
             // Catch the stage mid-flight: the finger takes over from wherever
             // the transition had got to, and steps are counted from where it
             // was headed.
@@ -1122,7 +1197,7 @@
         // ---------- Progress rail ----------
         (function buildRail() {
             const rail = document.getElementById('slideRail');
-            if (!rail) return;
+            if (!rail || SLIDE_COUNT < 2) return;
             LANDING_SLIDES.forEach((item, i) => {
                 const tick = document.createElement('button');
                 tick.type = 'button';
@@ -1359,7 +1434,7 @@
 
                 const next = pickMedia(item);
                 const media = slide.firstElementChild;
-                if (media) media.classList.toggle('media-precropped', isMobileLayout);
+                if (media) placeFocus(media, item);
 
                 const posterImg = slide.querySelector('.video-poster');
                 if (posterImg) posterImg.src = next.poster;
@@ -1403,6 +1478,16 @@
             if (mobileLayoutMQ.matches !== isMobileLayout) {
                 onLayoutBreakpointChange(mobileLayoutMQ);
             }
+            // The same early misreading can pick the wrong view's slides. That
+            // list is baked into everything above, so start over, once at most,
+            // and only if the right view really has different slides.
+            const view = landingView();
+            try {
+                if (landingLayout(view) !== landingLayout(LANDING_VIEW) && !sessionStorage.getItem('traversal-view-retry')) {
+                    sessionStorage.setItem('traversal-view-retry', '1');
+                    window.location.reload();
+                } else sessionStorage.removeItem('traversal-view-retry');
+            } catch (_) {}
         });
 
         // ---------- Start ----------

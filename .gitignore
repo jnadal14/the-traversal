@@ -27,3 +27,6 @@ __pycache__/
 # Local secrets
 .env
 .env.*
+
+# Image tools for scripts/ (npm install --prefix scripts)
+node_modules/

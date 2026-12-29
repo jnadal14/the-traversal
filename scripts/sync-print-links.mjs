@@ -77,7 +77,10 @@ const cfg = W.PRINT_SHOP_CONFIG;
 if (!Array.isArray(manifest)) die('gallery-manifest.js did not produce window.GALLERY_MANIFEST');
 if (!cfg) die('print-shop.js did not produce window.PRINT_SHOP_CONFIG');
 
-const stripVersion = (src) => String(src).split('?')[0];
+// Photographs are identified by the .jpg name they had when the first links were
+// made, though the files are WebP now; renaming them would orphan every link.
+// print-shop.js does the same.
+const stripVersion = (src) => String(src).split('?')[0].replace(/\.webp$/i, '.jpg');
 
 const exclude = new Set((cfg.exclude || []).map(stripVersion));
 const printable = manifest
@@ -198,7 +201,7 @@ async function ensureLink(photo, tier, shippingRateIds) {
         product = await stripe('/products', {
             name: `${titleFor(photo.src)} — ${size.label} print`,
             description: cfg.note || undefined,
-            images: [`https://www.thetraversal.ca/${photo.src}`],
+            images: [`https://www.thetraversal.ca/${photo.src.replace(/\.jpg$/i, '.webp')}`],
             shippable: true,
             tax_code: f.taxCode || undefined,
             metadata: meta,

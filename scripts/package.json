@@ -1,0 +1,11 @@
+{
+  "name": "traversal-scripts",
+  "private": true,
+  "description": "Image tools for the scripts in this folder. The site itself has no dependencies.",
+  "dependencies": {
+    "@jsquash/jpeg": "1.6.0",
+    "@jsquash/resize": "2.1.1",
+    "@jsquash/webp": "1.5.0",
+    "sharp": "0.35.6"
+  }
+}

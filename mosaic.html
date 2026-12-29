@@ -46,7 +46,7 @@
     </script>
     <link rel="prefetch" href="index.html">
     <!-- No media preloads here. There used to be two: a preload of
-         assets/photos/01.jpg, which is not the first tile (1.1 MB fetched at
+         assets/photos/01.webp, which is not the first tile (1.1 MB fetched at
          highest priority on every visit, ahead of the tiles actually on screen),
          and a prefetch of the landing clip, which raced the first screen for the
          connection. The clip is now warmed at idle after load, below. -->
@@ -167,10 +167,16 @@
             background: var(--bg-primary);
         }
 
+        /* Real columns, not CSS column-count: each view's arrangement is set by
+           hand, so a photograph has to stay in the column it was given. The
+           script builds as many as the view has. */
         .gallery-grid {
-            column-count: 3;
-            column-gap: var(--gap);
+            display: flex;
+            align-items: flex-start;
+            gap: var(--gap);
         }
+
+        .gallery-column { flex: 1 1 0; min-width: 0; }
 
         .gallery-item {
             position: relative;
@@ -178,7 +184,6 @@
             cursor: pointer;
             border-radius: 2px;
             margin-bottom: var(--gap);
-            break-inside: avoid;
             display: block;
             /* Overridden per tile with that photograph's own mean colour. The
                flat grey it replaced was what read as "white popping in". */
@@ -203,7 +208,7 @@
             .gallery-item img { transition: none; }
         }
 
-        .gallery-video { break-inside: avoid; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .gallery-video { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
         .gallery-video video {
             width: 100%;
@@ -218,7 +223,27 @@
         @media (hover: hover) and (pointer: fine) {
             .gallery-item:hover img,
             .gallery-video:hover video { transform: scale(1.04); }
+            .gallery-item:hover .tile-caption { opacity: 1; }
         }
+
+        /* The words for a photograph, over its own foot. Only a real pointer or
+           keyboard focus shows them: on touch a tap opens the photograph, and
+           the same words sit under it there. */
+        .tile-caption {
+            position: absolute;
+            inset: auto 0 0 0;
+            padding: 2.75rem 1rem 0.85rem;
+            font-family: var(--font-display);
+            font-size: 1.1rem;
+            line-height: 1.25;
+            color: #fff;
+            background: linear-gradient(to top, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0));
+            opacity: 0;
+            transition: opacity 0.4s ease;
+            pointer-events: none;
+        }
+        .tile-caption:empty { display: none; }
+        .gallery-item:has(:focus-visible) .tile-caption { opacity: 1; }
 
         /* Fullscreen playback must show the whole frame.
            Two rules in the tile styling followed the video into fullscreen and
@@ -845,7 +870,7 @@
             position: fixed; inset: 0;
             background: rgba(15, 15, 15, 0.95);
             z-index: 2000;
-            display: flex; align-items: center; justify-content: center;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
             opacity: 0; visibility: hidden;
             transition: opacity 0.4s ease, visibility 0.4s ease;
             cursor: zoom-out;
@@ -854,6 +879,22 @@
         .lightbox img { max-width: 92vw; max-height: 92vh; object-fit: contain; transform: scale(0.96); transition: transform 0.4s ease; }
         .lightbox img { max-height: 92dvh; }
         .lightbox.active img { transform: scale(1); }
+        .lightbox-caption {
+            max-width: min(92vw, 42rem);
+            padding-top: 0.9rem;
+            font-family: var(--font-display);
+            font-size: 1.15rem;
+            line-height: 1.3;
+            text-align: center;
+            text-wrap: balance;
+            color: rgba(255, 255, 255, 0.85);
+        }
+        .lightbox-caption:empty { display: none; }
+        /* Make room for the words rather than laying them over the photograph,
+           and lift both clear of the print panel when a photograph has one. */
+        .lightbox.has-caption img { max-height: calc(92vh - 5rem); max-height: calc(92dvh - 5rem); }
+        .lightbox.has-caption:has(.print-shop:not([hidden])) { padding-bottom: 8rem; }
+        .lightbox.has-caption:has(.print-shop:not([hidden])) img { max-height: calc(92vh - 13rem); max-height: calc(92dvh - 13rem); }
         .lightbox-close {
             position: absolute;
             top: max(1.5rem, env(safe-area-inset-top));
@@ -867,11 +908,8 @@
         .lightbox-close:hover { color: #fff; }
 
         /* ---------- Responsive ---------- */
-        @media (min-width: 1600px) { .gallery-grid { column-count: 4; } }
-
-        @media (max-width: 1000px) {
-            .gallery-grid { column-count: 2; }
-        }
+        /* How many columns each width gets is decided in the script, by
+           galleryView(), at 520, 1000 and 1600px. */
 
         @media (max-width: 720px) {
             .about-wrapper { grid-template-columns: 1fr; }
@@ -886,14 +924,13 @@
 
         @media (max-width: 520px) {
             :root { --gap: 0.35rem; --nav-clearance: 5.5rem; }
-            .gallery-grid { column-count: 1; }
             .nav-home-label, .nav-divider { display: none; }
             .nav-links { gap: 1rem; }
             .nav-links a { font-size: 0.9rem; }
         }
 
         @media (prefers-reduced-motion: reduce) {
-            .gallery-item img, .gallery-video video,
+            .gallery-item img, .gallery-video video, .tile-caption,
             .sheet, .sheet::before, .sheet-card,
             .sheet-card .about-wrapper,
             .sheet-card .contact-content,
@@ -967,7 +1004,7 @@
                 <article class="work-feature work-single" aria-labelledby="work-strut">
                     <div class="work-grid">
                         <div class="work-tile work-film" data-youtube="gba-PbLc4qo" style="--ar: 16 / 9; background-color: #8c7e82;">
-                            <video data-src="assets/work/strut-loop.mp4?v=20260928" data-poster="assets/work/strut-loop.jpg?v=20260928" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true"></video>
+                            <video data-src="assets/work/strut-loop.mp4?v=20260928" data-poster="assets/work/strut-loop.webp?v=20260928" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true"></video>
                             <span class="work-tag" aria-hidden="true">Uncle Strut</span>
                             <button class="work-play" type="button" aria-label="Play Ain't Coming Back by Uncle Strut">
                                 <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>
@@ -990,7 +1027,7 @@
                 <article class="work-feature" aria-labelledby="work-nostalgia">
                     <div class="work-grid">
                         <div class="work-tile work-film" data-youtube="WUQRlII35Ow" style="grid-area: 1 / 3 / 5 / 7; --ar: 16 / 9; background-color: #20150f;">
-                            <video data-src="assets/work/nostalgia-loop.mp4?v=20260928" data-poster="assets/work/nostalgia-loop.jpg?v=20260928" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true"></video>
+                            <video data-src="assets/work/nostalgia-loop.mp4?v=20260928" data-poster="assets/work/nostalgia-loop.webp?v=20260928" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true"></video>
                             <span class="work-tag" aria-hidden="true">Dirty Aesthetic</span>
                             <button class="work-play" type="button" aria-label="Play Modern Nostalgia by Dirty Aesthetic">
                                 <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1l9 5-9 5z" fill="currentColor"/></svg>
@@ -1006,11 +1043,11 @@
                             </div>
                             <a class="work-link" href="https://www.youtube.com/watch?v=WUQRlII35Ow" target="_blank" rel="noopener noreferrer">Watch on YouTube →</a>
                         </div>
-                        <div class="work-tile" style="grid-area: 1 / 1 / 5 / 3; --ar: 8 / 9; background-color: #584c41;"><img data-src="assets/work/nostalgia-04.jpg?v=20260928" width="960" height="1080" alt="A veiled figure in sunglasses, lit by candles"></div>
-                        <div class="work-tile" style="grid-area: 5 / 3 / 9 / 5; --ar: 8 / 9; background-color: #28201b;"><img data-src="assets/work/nostalgia-03.jpg?v=20260928" width="960" height="1080" alt="Profile in sunglasses among the cedars"></div>
-                        <div class="work-tile" style="grid-area: 5 / 5 / 7 / 7; --ar: 16 / 9; background-color: #434f44;"><img data-src="assets/work/nostalgia-02.jpg?v=20260928" width="1280" height="720" alt="A glowing white silhouette on a forest path"></div>
-                        <div class="work-tile" style="grid-area: 7 / 1 / 9 / 3; --ar: 16 / 9; background-color: #1d1009;"><img data-src="assets/work/nostalgia-01.jpg?v=20260928" width="1280" height="720" alt="A ring of candles in the forest at night"></div>
-                        <div class="work-tile" style="grid-area: 7 / 5 / 9 / 7; --ar: 16 / 9; background-color: #564334;"><img data-src="assets/work/nostalgia-05.jpg?v=20260928" width="1280" height="720" alt="White flowers and a lighter on a candlelit table"></div>
+                        <div class="work-tile" style="grid-area: 1 / 1 / 5 / 3; --ar: 8 / 9; background-color: #584c41;"><img data-src="assets/work/nostalgia-04.webp?v=20260928" width="960" height="1080" alt="A veiled figure in sunglasses, lit by candles"></div>
+                        <div class="work-tile" style="grid-area: 5 / 3 / 9 / 5; --ar: 8 / 9; background-color: #28201b;"><img data-src="assets/work/nostalgia-03.webp?v=20260928" width="960" height="1080" alt="Profile in sunglasses among the cedars"></div>
+                        <div class="work-tile" style="grid-area: 5 / 5 / 7 / 7; --ar: 16 / 9; background-color: #434f44;"><img data-src="assets/work/nostalgia-02.webp?v=20260928" width="1280" height="720" alt="A glowing white silhouette on a forest path"></div>
+                        <div class="work-tile" style="grid-area: 7 / 1 / 9 / 3; --ar: 16 / 9; background-color: #1d1009;"><img data-src="assets/work/nostalgia-01.webp?v=20260928" width="1280" height="720" alt="A ring of candles in the forest at night"></div>
+                        <div class="work-tile" style="grid-area: 7 / 5 / 9 / 7; --ar: 16 / 9; background-color: #564334;"><img data-src="assets/work/nostalgia-05.webp?v=20260928" width="1280" height="720" alt="White flowers and a lighter on a candlelit table"></div>
                     </div>
                 </article>
 
@@ -1019,7 +1056,7 @@
                     <p class="work-also-label">Also</p>
                     <div class="work-grid">
                         <a class="work-tile work-film" href="https://www.instagram.com/p/C3i_pjXPkxk/" target="_blank" rel="noopener noreferrer" aria-label="S'WICH × Audio-Technica on Instagram" style="grid-area: 1 / 1 / 5 / 3; --ar: 886 / 1098; background-color: #513e2f;">
-                            <video data-src="assets/work/swich-loop.mp4?v=20260928" data-poster="assets/work/swich-loop.jpg?v=20260928" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true"></video>
+                            <video data-src="assets/work/swich-loop.mp4?v=20260928" data-poster="assets/work/swich-loop.webp?v=20260928" muted loop playsinline preload="none" disablepictureinpicture aria-hidden="true"></video>
                             <span class="work-tag" aria-hidden="true">S’WICH × Audio‑Technica</span>
                         </a>
                         <div class="work-tile work-credits" style="grid-area: 1 / 3 / 4 / 5;">
@@ -1043,7 +1080,7 @@
             <button class="sheet-close" type="button" data-close-sheet aria-label="Close about">Close</button>
             <div class="about-wrapper">
                 <div class="about-photo">
-                    <img src="assets/site/about-800.jpg?v=20261118" alt="Jacob Nadal" width="800" height="530" loading="lazy" decoding="async">
+                    <img src="assets/site/about-800.webp?v=20261118" alt="Jacob Nadal" width="800" height="530" loading="lazy" decoding="async">
                 </div>
                 <div class="about-content">
                     <h2 id="about-title">About</h2>
@@ -1099,6 +1136,7 @@
     <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged photograph" aria-hidden="true" onclick="closeLightbox()">
         <button class="lightbox-close" type="button" aria-label="Close enlarged photograph">CLOSE</button>
         <img src="" alt="" id="lightboxImg">
+        <p class="lightbox-caption" id="lightboxCaption"></p>
     </div>
 
     <!-- Print shop. A layer on top of the gallery: it reads the lightbox rather
@@ -1106,17 +1144,23 @@
          a photograph with no Payment Links simply shows no button.
          print-links.js is generated by scripts/sync-print-links.mjs. -->
     <script>
-        // Warm the landing clip for the trip home, but only once this page has
-        // everything it needs. Same pattern as the mosaic prefetch in index.html.
-        // Desktop and phone get different encodes, so match index.html's
-        // 768px breakpoint rather than fetching one that will never play.
+        // Warm the landing page's opening slide for the trip home, but only once
+        // this page has everything it needs. Same pattern as the mosaic prefetch in index.html.
+        // Each width can open on a different slide and encode, so fetch only the
+        // one this screen would get.
         window.addEventListener('load', () => {
             const warm = () => {
+                // CMS:OPENERS:START  the editor keeps these in step with the landing page
+                const openers = [
+                    ['(max-width: 768px)', 'assets/video/mobile/icefields-1.mp4?v=20260827'],
+                    ['(min-width: 769px)', 'assets/video/icefields-1.mp4?v=20260827'],
+                ];
+                // CMS:OPENERS:END
+                const opener = openers.find(([media]) => window.matchMedia(media).matches);
+                if (!opener) return;
                 const l = document.createElement('link');
                 l.rel = 'prefetch';
-                l.href = (window.matchMedia('(max-width: 768px)').matches
-                    ? 'assets/video/mobile/icefields-1.mp4'
-                    : 'assets/video/icefields-1.mp4') + '?v=20260827';
+                l.href = opener[1];
                 document.head.appendChild(l);
             };
             if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 4000 });
@@ -1124,7 +1168,7 @@
         }, { once: true });
     </script>
     <script src="print-links.js"></script>
-    <script src="gallery-manifest.js?v=20261118"></script>
+    <script src="gallery-manifest.js?v=20261229134753"></script>
     <script>
         // Build overview gallery from GALLERY_MANIFEST
         // Hand a held-back tile its real source. srcset must land before src:
@@ -1142,11 +1186,25 @@
         }
         window.__promoteTile = promoteTile;
 
+        // Every tile, by its photograph's path, built once. Which of them are on
+        // the page, and in which column, is placeTiles()'s business: a tile this
+        // view does not use simply stays out of the document, and so is never
+        // downloaded.
+        const galleryTiles = new Map();
+        const galleryImages = [];
+
         (function buildGalleryFromManifest() {
-            const grid = document.getElementById('gallery-grid');
             const items = window.GALLERY_MANIFEST || [];
-            if (!grid || !items.length) return;
-            const frag = document.createDocumentFragment();
+            const addTile = (entry, wrap) => {
+                const caption = document.createElement('p');
+                caption.className = 'tile-caption';
+                // The picture's alt text already speaks for it, and the enlarged
+                // view reads the caption out; here it would only be said twice.
+                caption.setAttribute('aria-hidden', 'true');
+                caption.textContent = entry.caption || '';
+                wrap.appendChild(caption);
+                galleryTiles.set(entry.src.split('?')[0], wrap);
+            };
             let imageOrdinal = 0;
             let videoOrdinal = 0;
             items.forEach(entry => {
@@ -1176,8 +1234,8 @@
                     img.dataset.src = entry.src;
                     // The full file stays on the tile for the lightbox and the
                     // print shop; srcset/sizes let the tile itself take the
-                    // 800w or 1200w copy. sizes mirrors the column-count
-                    // breakpoints below: 1 column to 520px, 2 to 1000px, 4 from
+                    // 800w or 1200w copy. sizes mirrors the views in
+                    // galleryView(): 1 column to 520px, 2 to 1000px, 4 from
                     // 1600px, 3 otherwise.
                     img.dataset.full = entry.src;
                     if (entry.srcset) {
@@ -1186,7 +1244,8 @@
                     }
                     img.addEventListener('load', () => img.classList.add('is-loaded'), { once: true });
                     wrap.appendChild(img);
-                    frag.appendChild(wrap);
+                    galleryImages.push(img);
+                    addTile(entry, wrap);
                 } else if (entry.type === 'video' && entry.src) {
                     videoOrdinal += 1;
                     const wrap = document.createElement('div');
@@ -1204,16 +1263,93 @@
                     video.loop = true;
                     video.tabIndex = 0;
                     video.setAttribute('role', 'button');
-                    video.setAttribute('aria-label', `Play gallery film ${String(videoOrdinal).padStart(2, '0')} fullscreen`);
-                    if (entry.poster) video.poster = entry.poster;
+                    video.setAttribute('aria-label', `Play ${entry.alt || `gallery film ${String(videoOrdinal).padStart(2, '0')}`} fullscreen`);
+                    // Given to the film by placeTiles(): a browser fetches a poster the
+                    // moment it is set, even for a film that is not on the page.
+                    if (entry.poster) video.dataset.poster = entry.poster;
                     video.setAttribute('playsinline', '');
                     video.setAttribute('preload', 'none');
                     video.setAttribute('disablepictureinpicture', '');
                     wrap.appendChild(video);
-                    frag.appendChild(wrap);
+                    addTile(entry, wrap);
                 }
             });
-            grid.appendChild(frag);
+        })();
+
+        // ---------- Views ----------
+        // Four arrangements, chosen by width alone (see gallery-manifest.js).
+        const galleryQueries = {
+            phone: window.matchMedia('(max-width: 520px)'),
+            tablet: window.matchMedia('(max-width: 1000px)'),
+            wide: window.matchMedia('(min-width: 1600px)'),
+        };
+        function galleryView() {
+            return Object.keys(galleryQueries).find(view => galleryQueries[view].matches) || 'desktop';
+        }
+
+        // Moves tiles rather than rebuilding them, so a loaded photograph stays
+        // loaded and every listener stays attached. A tile already in the right
+        // place is not touched: re-inserting a playing film would pause it.
+        function placeTiles(columns) {
+            const grid = document.getElementById('gallery-grid');
+            while (grid.children.length > columns.length) grid.lastElementChild.remove();
+            while (grid.children.length < columns.length) {
+                const column = document.createElement('div');
+                column.className = 'gallery-column';
+                grid.appendChild(column);
+            }
+            const wanted = new Set(columns.flat());
+            galleryTiles.forEach((tile, path) => { if (!wanted.has(path)) tile.remove(); });
+            columns.forEach((paths, c) => {
+                let at = grid.children[c].firstElementChild;
+                paths.forEach(path => {
+                    const tile = galleryTiles.get(path);
+                    if (!tile) return;
+                    const film = tile.querySelector('video[data-poster]');
+                    if (film) { film.poster = film.dataset.poster; delete film.dataset.poster; }
+                    if (tile === at) at = at.nextElementSibling;
+                    else grid.children[c].insertBefore(tile, at);
+                });
+            });
+        }
+        placeTiles(window.galleryColumns(galleryView()));
+
+        // Crossing a breakpoint, by resizing or by turning a phone or iPad, moves
+        // every tile. Hold on to the photograph being looked at so the page does
+        // not lose the visitor's place. It is noted as they scroll because by the
+        // time the breakpoint fires the old layout has already been squeezed.
+        (function keepPlaceAcrossViews() {
+            const overview = document.getElementById('overview');
+            let inView = [];
+            let timer = 0;
+            const note = () => {
+                const middle = overview.clientHeight / 2;
+                inView = Array.from(galleryTiles.values())
+                    .filter(tile => tile.isConnected)
+                    .map(tile => ({ tile, r: tile.getBoundingClientRect() }))
+                    .filter(({ r }) => r.bottom > 0 && r.top < overview.clientHeight)
+                    .sort((a, b) => Math.abs((a.r.top + a.r.bottom) / 2 - middle) - Math.abs((b.r.top + b.r.bottom) / 2 - middle))
+                    .map(({ tile }) => tile);
+            };
+            overview.addEventListener('scroll', () => {
+                clearTimeout(timer);
+                timer = setTimeout(note, 120);
+            }, { passive: true });
+            const change = () => {
+                clearTimeout(timer);
+                const atTop = overview.scrollTop < 40;
+                placeTiles(window.galleryColumns(galleryView()));
+                const anchor = !atTop && inView.find(tile => tile.isConnected);
+                if (anchor) {
+                    const r = anchor.getBoundingClientRect();
+                    overview.scrollTop += (r.top + r.bottom - overview.clientHeight) / 2;
+                } else if (atTop) overview.scrollTop = 0;
+                if (window.__preloadPlacedTiles) window.__preloadPlacedTiles();
+            };
+            Object.values(galleryQueries).forEach(mq => {
+                if (mq.addEventListener) mq.addEventListener('change', change);
+                else if (mq.addListener) mq.addListener(change);
+            });
         })();
 
         // ---------- Photograph preloading ----------
@@ -1229,7 +1365,7 @@
         // nothing ever shows as white lives in the placeholder, not here.
         (function preloadPhotographs() {
             const overview = document.getElementById('overview');
-            const pending = Array.from(document.querySelectorAll('#gallery-grid img[data-src]'));
+            const pending = galleryImages;
             if (!pending.length) return;
 
             const start = (img) => {
@@ -1250,10 +1386,19 @@
                 || /2g/.test(conn.effectiveType || '');
 
             // First screenful, before any observer has had a chance to run.
-            pending.slice(0, 8).forEach(start);
+            // The top of every column, since that is what the first screen is.
+            const columns = Array.from(document.querySelectorAll('.gallery-column'));
+            columns.forEach(column => {
+                Array.from(column.querySelectorAll('img'))
+                    .slice(0, Math.ceil(8 / columns.length)).forEach(start);
+            });
+
+            // Only what this view shows; the rest is not on the page to be seen.
+            const startPlaced = () => pending.forEach(img => { if (img.isConnected) start(img); });
 
             if (!('IntersectionObserver' in window)) {
-                pending.forEach(start);
+                startPlaced();
+                window.__preloadPlacedTiles = startPlaced;
                 return;
             }
             const ahead = new IntersectionObserver((entries, obs) => {
@@ -1281,7 +1426,9 @@
                 if (woken) return;
                 woken = true;
                 overview.removeEventListener('scroll', onScroll);
-                const rest = () => pending.forEach(start);
+                // Tiles a later change of view brings in are owed the same.
+                window.__preloadPlacedTiles = startPlaced;
+                const rest = startPlaced;
                 if ('requestIdleCallback' in window) requestIdleCallback(rest, { timeout: 3000 });
                 else setTimeout(rest, 1200);
             };
@@ -1573,6 +1720,7 @@
         // Lightbox
         const lightbox = document.getElementById('lightbox');
         const lightboxImg = document.getElementById('lightboxImg');
+        const lightboxCaption = document.getElementById('lightboxCaption');
         const lightboxClose = lightbox.querySelector('.lightbox-close');
         let lightboxReturnFocus = null;
         let lightboxClearTimer = 0;
@@ -1584,6 +1732,10 @@
             // or 1200w copy, which would look soft at lightbox size.
             lightboxImg.src = img.dataset.full || img.currentSrc || img.src;
             lightboxImg.alt = img.alt;
+            // Work stills have no caption of their own.
+            const tileCaption = img.closest('.gallery-item')?.querySelector('.tile-caption');
+            lightboxCaption.textContent = tileCaption ? tileCaption.textContent : '';
+            lightbox.classList.toggle('has-caption', Boolean(lightboxCaption.textContent));
             lightbox.classList.add('active');
             lightbox.setAttribute('aria-hidden', 'false');
             galleryVideos.forEach(video => video.pause());
@@ -1593,7 +1745,7 @@
             });
         }
 
-        document.querySelectorAll('#gallery-grid .gallery-item img').forEach(img => {
+        galleryImages.forEach(img => {
             img.addEventListener('click', () => openLightbox(img));
             img.addEventListener('keydown', (event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
@@ -1652,7 +1804,7 @@
 
         // Gallery videos: attach shortly before use and decode only while visible.
         const overviewPanel = document.getElementById('overview');
-        galleryVideos = Array.from(document.querySelectorAll('#gallery-grid .gallery-video video'));
+        galleryVideos = Array.from(galleryTiles.values(), tile => tile.querySelector('video')).filter(Boolean);
 
         function forceFirstFrame(video) {
             if (!video.src) return;
@@ -1691,7 +1843,7 @@
         function syncGalleryVideoPlayback() {
             const canPlay = galleryCanPlay();
             galleryVideos.forEach(video => {
-                if (canPlay && galleryVideoIsVisible(video)) {
+                if (canPlay && video.isConnected && galleryVideoIsVisible(video)) {
                     attachGalleryVideoWhenNearViewport(video);
                     if (video.readyState >= 2) video.play().catch(() => {});
                     else {

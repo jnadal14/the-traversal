@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Re-sequence the mosaic for visual variety.
 
-Run this after adding work, when the running order needs rebalancing:
+Run this after adding work, for a second opinion on the running order:
 
     python3 scripts/curate-order.py            # propose an order, print it
-    python3 scripts/curate-order.py --write    # rewrite gallery-manifest.js
+
+It only proposes. The arrangement on the site is set by hand, column by column,
+in the editor (scripts/cms/open.command), and lives in GALLERY_LAYOUTS.
 
 WHY THIS EXISTS
 
-The grid is CSS `column-count`, which fills COLUMN-major. With 70 tiles over 3
-columns the browser puts items 0-21 in the first column, 22-45 in the second and
-46-69 in the third, balancing on height. Two consequences follow, and both are
+A view that follows Desktop is filled COLUMN-major (galleryColumns() in
+gallery-manifest.js). With 70 tiles over 3 columns it puts items 0-21 in the
+first column, 22-45 in the second and 46-69 in the third, balancing on height. Two consequences follow, and both are
 counter-intuitive enough to be worth stating:
 
   * Neighbours are not what the manifest order suggests. Item 1 sits *below*
@@ -19,8 +21,8 @@ counter-intuitive enough to be worth stating:
     therefore cannot control the opening impression at all.
 
 So this does not guess. It measures each photograph (mean CIELAB colour, tonal
-range, saturation, hue, aspect), reproduces the browser's balanced fill at every
-breakpoint the stylesheet defines, derives the true neighbour pairs from that
+range, saturation, hue, aspect), reproduces that balanced fill at every
+breakpoint the page defines, derives the true neighbour pairs from that
 geometry, and anneals the order to maximise contrast across all of them at once.
 
 What it optimises for, in order of weight:
@@ -36,7 +38,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 os.chdir(ROOT)
 MANIFEST = 'gallery-manifest.js'
 
-# (columns, typical grid width) — must track the @media rules in mosaic.html
+# (columns, typical grid width) — must track galleryView() in mosaic.html
 BREAKPOINTS = [(2, 900), (3, 1264), (4, 1800)]
 GAP = 8
 SEED = 7
@@ -70,7 +72,7 @@ def measure():
     for kind, path in entries:
         # A film is represented by its poster, which is its own first frame.
         src = path if kind == 'image' else (
-            path.replace('assets/video/', 'assets/posters/').replace('.mp4', '.jpg'))
+            path.replace('assets/video/', 'assets/posters/').replace('.mp4', '.webp'))
         with Image.open(src) as im:
             small = im.convert('RGB').resize((64, 64), Image.LANCZOS)
         if kind == 'image':
@@ -171,6 +173,10 @@ def build(tiles):
 
 
 def main():
+    if '--write' in sys.argv:
+        sys.exit("--write is gone: it would overwrite the arrangement made in the "
+                 "editor.\nRun without it to see a proposal, and place work with "
+                 "scripts/cms/open.command.")
     random.seed(SEED)
     tiles = measure()
     N = len(tiles)
@@ -210,23 +216,9 @@ def main():
     print(f"  gaps      {[vids[k+1]-vids[k] for k in range(len(vids)-1)]}"
           f"   (ideal {N/len(vids):.1f})")
 
-    lines = []
+    print("\n  proposed order, reading down each column in turn:\n")
     for i in best:
-        t = tiles[i]
-        fn = 'image' if t['kind'] == 'image' else 'video'
-        lines.append(f"        {fn}('{t['path']}', {t['w']}, {t['h']}),")
-    body = "\n".join(lines)
-
-    if '--write' in sys.argv:
-        s = open(MANIFEST, encoding='utf-8').read()
-        a = s.index('    return [')
-        b = s.index('    ];', a)
-        open(MANIFEST, 'w', encoding='utf-8').write(
-            s[:a] + "    return [\n" + body + "\n" + s[b:])
-        print(f"\n  wrote {len(best)} entries to {MANIFEST}")
-    else:
-        print("\n  (--write to apply)\n")
-        print(body)
+        print(f"        {tiles[i]['path']}")
 
 
 if __name__ == '__main__':

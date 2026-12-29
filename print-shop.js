@@ -143,7 +143,7 @@ window.PRINT_SHOP_CONFIG = (() => {
         const out = {};
         (window.GALLERY_MANIFEST || []).forEach(item => {
             if (item.type !== 'image') return;
-            out[String(item.src).split('?')[0]] = { w: item.width, h: item.height };
+            out[keyFor(item.src)] = { w: item.width, h: item.height };
         });
         return out;
     })();
@@ -157,9 +157,12 @@ window.PRINT_SHOP_CONFIG = (() => {
         try { path = new URL(src, location.href).pathname; }
         catch (_) { path = String(src); }
         path = path.split('?')[0];
-        // A tile shows a responsive copy (assets/photos/sized/name-800.jpg);
+        // A tile shows a responsive copy (assets/photos/sized/name-800.webp);
         // its links are keyed by the full photograph.
-        path = path.replace(/assets\/photos\/sized\/(.+)-\d+\.jpg$/i, 'assets/photos/$1.jpg');
+        path = path.replace(/assets\/photos\/sized\/(.+)-\d+\.webp$/i, 'assets/photos/$1.webp');
+        // The photographs were .jpg when the first links were made, and Stripe
+        // knows them by that name. scripts/sync-print-links.mjs does the same.
+        path = path.replace(/^(.*assets\/photos\/.+)\.webp$/i, '$1.jpg');
         const i = path.indexOf('assets/');
         return i === -1 ? path.replace(/^\//, '') : path.slice(i);
     }

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Editor — The Traversal</title>
+    <link rel="icon" href="/site/assets/site/favicon.jpg">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&amp;family=Darker+Grotesque:wght@400;500;600&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+    <header class="bar">
+        <h1>The Traversal</h1>
+        <div class="tabs" id="pages" role="group" aria-label="Page">
+            <button type="button" data-page="mosaic">Mosaic</button>
+            <button type="button" data-page="landing">Landing</button>
+        </div>
+        <div class="tabs" id="views" role="group" aria-label="Screen">
+            <button type="button" data-view="desktop">Desktop</button>
+            <button type="button" data-view="wide">Large screen</button>
+            <button type="button" data-view="tablet">iPad</button>
+            <button type="button" data-view="phone">Phone</button>
+        </div>
+        <div class="actions">
+            <button type="button" id="undo" title="Undo (⌘Z)">Undo</button>
+            <button type="button" id="redo" title="Redo (⇧⌘Z)">Redo</button>
+            <button type="button" id="discard">Discard draft</button>
+            <button type="button" id="save" class="solid" title="Save (⌘S)">Save</button>
+            <button type="button" id="publish">Publish…</button>
+        </div>
+    </header>
+
+    <div class="banner" id="conflict" hidden>
+        <span id="conflictText"></span>
+        <button type="button" id="keepDraft">Keep my draft</button>
+        <button type="button" id="dropDraft">Use the site’s version</button>
+    </div>
+
+    <main>
+        <aside class="tray" aria-label="Unused work">
+            <div class="aside-head">
+                <h2 id="trayTitle">Not on this page</h2>
+                <button type="button" id="addFiles">Add files…</button>
+                <input type="file" id="files" multiple hidden accept=".jpg,.jpeg,.png,.tif,.tiff,.mp4,.mov">
+            </div>
+            <p class="help" id="trayHelp"></p>
+            <div class="tray-grid" id="tray"></div>
+        </aside>
+
+        <section class="stage" aria-label="Preview">
+            <div class="stage-bar">
+                <span id="follow"></span>
+                <button type="button" id="reset">Reset to Desktop</button>
+                <span class="notice" id="missing" hidden><span></span> <button type="button">Add to the end</button></span>
+                <span class="spacer"></span>
+                <label id="zoomLabel"><input type="checkbox" id="zoom"> Zoom out</label>
+                <label><input type="checkbox" id="live"> Try it live</label>
+                <select id="device" aria-label="Screen size"></select>
+            </div>
+            <div class="viewport" id="viewport"><iframe id="frame" title="The site"></iframe></div>
+            <div class="strip" id="strip" role="listbox" aria-label="Slides in order" aria-orientation="horizontal" hidden></div>
+        </section>
+
+        <aside class="panel" id="panel" aria-label="Details"></aside>
+    </main>
+
+    <dialog id="dialog"><form method="dialog" id="dialogForm"></form></dialog>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="drop" id="drop" hidden>Drop to add to the site’s unused work</div>
+
+    <!-- For galleryColumns(): the editor must balance columns as the page does. -->
+    <script src="/site/gallery-manifest.js"></script>
+    <script src="/app.js"></script>
+</body>
+</html>

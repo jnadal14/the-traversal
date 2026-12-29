@@ -31,6 +31,10 @@
 # vertical tiles in the mosaic rather than a 16:9 crop that throws the shot away.
 #
 # Usage:  ./scripts/encode-video.sh [--force]
+#         ./scripts/encode-video.sh --crop <slug> <anchor 0..1> <output name>
+#
+# --crop cuts one portrait crop for a clip already in assets/video/, and is what
+# the editor runs when a clip joins the landing page. It never overwrites.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -42,6 +46,7 @@ MOBILE_DIR="$OUT_DIR/mobile"
 POSTER_DIR="assets/posters"
 FORCE="${1:-}"
 
+[[ -d scripts/node_modules ]] || { echo "posters need: npm install --prefix scripts"; exit 1; }
 command -v ffmpeg >/dev/null || { echo "ffmpeg not found (brew install ffmpeg)"; exit 1; }
 [[ -d "$SRC_DIR" ]] || { echo "missing $SRC_DIR — put the originals there first"; exit 1; }
 mkdir -p "$OUT_DIR" "$MOBILE_DIR" "$POSTER_DIR"
@@ -71,6 +76,34 @@ slugify() {
     | tr '[:upper:]' '[:lower:]'
 }
 
+# One portrait crop on request. Works from the master when one matches the clip,
+# otherwise from the published 1080p copy, which is softer but always there.
+if [[ "$FORCE" == "--crop" ]]; then
+  slug="${2:?slug}"; anchor="${3:?anchor}"; name="${4:?output name}"
+  out="$MOBILE_DIR/$name.mp4"; poster="$POSTER_DIR/$name-m.webp"
+  [[ -f "$out" && -f "$poster" ]] && { echo "  skip   mobile/$name.mp4  (exists)"; exit 0; }
+  src="$OUT_DIR/$slug.mp4"
+  [[ -f "$src" ]] || { echo "no such clip: $src"; exit 1; }
+  shopt -s nullglob
+  for m in "$SRC_DIR"/*.{mp4,mov,MP4,MOV}; do
+    [[ "$(slugify "$m")" == "$slug" ]] && src="$m"
+  done
+  # A clip that is already vertical keeps its whole frame. For the rest, take a
+  # 9:16 slice at the anchor. Never enlarge: that costs bytes and adds nothing.
+  crop="crop='2*trunc(min(iw,ih*9/16)/2)':ih:'(iw-ow)*$anchor':0"
+  fit="scale='min(1080,iw)':-2:flags=lanczos"
+  # Written under a temporary name so an interrupted encode is never mistaken
+  # for a finished one.
+  tmp="$MOBILE_DIR/.$name.partial.mp4"
+  trap 'rm -f "$tmp"' EXIT
+  ffmpeg -nostdin -v error -y -i "$src" -vf "$crop,$fit" \
+    "${common[@]}" -crf 22 -maxrate 3500k -bufsize 7000k "$tmp"
+  node scripts/poster.mjs "$tmp" "$poster"
+  mv "$tmp" "$out"
+  echo "  ok     mobile/$name.mp4"
+  exit 0
+fi
+
 shopt -s nullglob
 for src in "$SRC_DIR"/*.{mp4,mov,MP4,MOV}; do
   slug="$(slugify "$src")"
@@ -92,7 +125,7 @@ for src in "$SRC_DIR"/*.{mp4,mov,MP4,MOV}; do
 
   # Poster comes from the encoded file, not the master, so frame 0 of the poster
   # is identical to frame 0 of playback and the handoff is invisible.
-  ffmpeg -nostdin -v error -y -i "$out" -frames:v 1 -q:v 4 "$POSTER_DIR/$slug.jpg"
+  node scripts/poster.mjs "$out" "$POSTER_DIR/$slug.webp"
 
   for row in "${MOBILE_CROPS[@]}"; do
     IFS='|' read -r want anchor <<< "$row"
@@ -104,8 +137,7 @@ for src in "$SRC_DIR"/*.{mp4,mov,MP4,MOV}; do
     ffmpeg -nostdin -v error -y -i "$src" \
       -vf "crop=${crop_w}:2160:${crop_x}:0,scale=1080:1920:flags=lanczos" \
       "${common[@]}" -crf 22 -maxrate 3500k -bufsize 7000k "$MOBILE_DIR/$slug.mp4"
-    ffmpeg -nostdin -v error -y -i "$MOBILE_DIR/$slug.mp4" -frames:v 1 -q:v 4 \
-      "$POSTER_DIR/$slug-m.jpg"
+    node scripts/poster.mjs "$MOBILE_DIR/$slug.mp4" "$POSTER_DIR/$slug-m.webp"
     printf "  ok     %-24s %-10s %7.2f MB  (portrait, crop x=%s)\n" "mobile/$slug.mp4" "1080x1920" \
       "$(echo "scale=2; $(stat -f%z "$MOBILE_DIR/$slug.mp4") / 1048576" | bc)" "$crop_x"
   done
